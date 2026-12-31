@@ -1,80 +1,77 @@
 # PromptCenter
 
-Organizador de prompts de escritorio para Windows. En lugar de guardar
-prompts como bloques de texto sueltos en notas y chats, PromptCenter los
-construye **por secciones**: Contexto, Tarea, Límites, Formato de
-salida, Criterio de hecho… cada una en su tarjeta, reordenable
-arrastrando, y al terminar copias el prompt completo listo para pegar
-en cualquier IA.
+A desktop prompt organiser for Windows. Instead of keeping prompts as
+loose blocks of text scattered across notes and chats, PromptCenter
+builds them **by sections**: Context, Task, Limits, Output format,
+Done criteria… each in its own card, reorderable by dragging, and when
+you are finished you copy the complete prompt ready to paste into any
+AI.
 
-## Por qué existe
+## Why it exists
 
-Las herramientas que había organizaban prompts por categorías
-(PromptsWallet) o componían con snippets dentro de un producto cerrado
-con límites en su versión gratuita (Prompttu). Ninguna, siendo abierta
-y local, componía prompts por secciones con plantillas de estructura y
-una biblioteca de secciones reutilizables. PromptCenter es esa
-herramienta, pensada para el uso diario de quien dirige agentes de IA:
-el contexto se escribe una vez, los límites habituales viven en la
-biblioteca y cada tarea nueva parte de una plantilla en lugar de una
-página en blanco.
+The tools that were out there organised prompts by category
+(PromptsWallet) or composed them with snippets inside a closed product
+with limits on its free tier (Prompttu). None of them, being open and
+local, composed prompts by sections with structure templates and a
+library of reusable sections. PromptCenter is that tool, designed for
+the daily work of someone directing AI agents: the context is written
+once, your usual limits live in the library, and every new task starts
+from a template instead of a blank page.
 
-Es un proyecto de [dsco.es](https://dsco.es).
+It is a [dsco.es](https://dsco.es) project.
 
-## Cómo se usa
+## How to use it
 
-La ventana tiene tres zonas: barra de menú clásica arriba, lista a la
-izquierda y editor a la derecha.
+The window has three areas: a classic menu bar at the top, a list on
+the left and the editor on the right.
 
-- **Prompts**: crea un prompt, añade las secciones que necesites,
-  escribe dentro de cada una y reordénalas arrastrando desde el asa.
-  El botón de copiar (arriba a la derecha, con tooltip) monta el
-  prompt completo como texto con los títulos de sección y lo deja en
-  el portapapeles. Todo se guarda automáticamente al escribir.
-- **Plantillas**: una plantilla guarda solo la **estructura** de
-  secciones. Cada hueco puede ir vacío (para rellenar al usarla), con
-  contenido fijo que llega ya escrito, o referenciando una sección de
-  la biblioteca. Desde un prompt, el botón «Usar como plantilla» crea
-  la plantilla decidiendo sección a sección qué contenido se conserva.
-  Desde una plantilla, un clic crea un prompt nuevo con ella.
-- **Biblioteca de secciones**: secciones reutilizables con nombre
-  propio —tus límites habituales, tu bloque de skills, tu «sin que
-  modifiques nada»—. Se guardan una vez y varias plantillas las
-  referencian: si editas la sección, el cambio se refleja en todas las
-  plantillas que la usan.
+- **Prompts**: create a prompt, add the sections you need, write inside
+  each one and reorder them by dragging from the handle. The copy
+  button (top right, with a tooltip) assembles the complete prompt as
+  text with the section titles and puts it on the clipboard.
+  Everything is saved automatically as you type.
+- **Templates**: a template keeps only the **structure** of sections.
+  Each slot can be empty (to fill in when used), hold fixed content
+  that arrives already written, or reference a library section. From a
+  prompt, the "Use as template" button creates the template, deciding
+  section by section which content is kept. From a template, one click
+  creates a new prompt from it.
+- **Section library**: reusable sections with their own name — your
+  usual limits, your skills block, your "do not change anything". They
+  are stored once and referenced by several templates: if you edit the
+  section, the change shows up in every template that uses it.
 
-Atajos: `Ctrl+N` crea un elemento nuevo en la vista actual,
-`Ctrl+Mayús+C` copia el prompt abierto.
+Shortcuts: `Ctrl+N` creates a new item in the current view,
+`Ctrl+Shift+C` copies the open prompt.
 
-La interfaz está traducida a español, inglés, alemán, italiano,
-portugués, griego y noruego; se cambia desde el menú **Idioma** de la
-barra superior y la elección se recuerda.
+The interface is translated into Spanish, English, German, Italian,
+Portuguese, Greek and Norwegian; switch it from the **Language** menu
+in the top bar and the choice is remembered.
 
-## Dónde guarda los datos
+## Where the data lives
 
-Todo es local y offline: sin cuentas, sin nube, sin telemetría. Cada
-prompt, plantilla y sección de biblioteca es un archivo JSON en la
-carpeta de datos de la aplicación (`prompts/`, `plantillas/` y
-`secciones/`), así que puedes copiarlos, respaldarlos o versionarlos
-en Git. El frontend nunca toca el disco: el backend en Rust expone los
-comandos de listar, leer, guardar y eliminar para las tres entidades.
+Everything is local and offline: no accounts, no cloud, no telemetry.
+Each prompt, template and library section is a JSON file in the
+application data folder (`prompts/`, `plantillas/` and `secciones/`),
+so you can copy them, back them up or version them in Git. The
+frontend never touches the disk: the Rust backend exposes the list,
+read, save and delete commands for the three entities.
 
-## Descargar
+## Download
 
-Cada compilación en GitHub Actions genera dos artefactos para Windows:
+Every GitHub Actions build produces two Windows artifacts:
 
-- **PromptCenter-portable**: el `.exe` portable, sin instalar nada.
-- **PromptCenter-instalador**: instalador NSIS para el usuario actual.
+- **PromptCenter-portable**: the portable `.exe`, no installation.
+- **PromptCenter-instalador**: NSIS installer for the current user.
 
-Los encuentras en la pestaña *Actions* del repositorio, en la última
-ejecución de «Compilar para Windows».
+You will find them in the repository's *Actions* tab, in the latest
+"Compilar para Windows" run.
 
-## Compilar desde el código
+## Building from source
 
-Requisitos: [Rust](https://rustup.rs), [Node.js](https://nodejs.org)
-y, en Windows, las herramientas de compilación de C++ de Visual Studio
-con el SDK de Windows (lo que pide Tauri). Los iconos se generan con
-Python y Pillow.
+Requirements: [Rust](https://rustup.rs), [Node.js](https://nodejs.org)
+and, on Windows, the Visual Studio C++ build tools with the Windows
+SDK (what Tauri asks for). Icons are generated with Python and Pillow.
 
 ```powershell
 pip install Pillow
@@ -83,20 +80,20 @@ npm install
 npx tauri build
 ```
 
-El ejecutable portable queda en
-`src-tauri/target/release/promptcenter.exe` y el instalador en
+The portable executable lands in
+`src-tauri/target/release/promptcenter.exe` and the installer in
 `src-tauri/target/release/bundle/nsis/`.
 
-Para desarrollar con recarga en caliente:
+For development with hot reload:
 
 ```powershell
 npx tauri dev
 ```
 
-La interfaz es HTML, CSS y JavaScript sin framework ni paso de
-compilación (`src/`); el backend es Rust con Tauri 2
+The interface is HTML, CSS and JavaScript with no framework and no
+build step (`src/`); the backend is Rust with Tauri 2
 (`src-tauri/src/lib.rs`).
 
-## Licencia
+## Licence
 
 MIT.
