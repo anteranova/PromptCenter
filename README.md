@@ -46,6 +46,10 @@ izquierda y editor a la derecha.
 Atajos: `Ctrl+N` crea un elemento nuevo en la vista actual,
 `Ctrl+Mayús+C` copia el prompt abierto.
 
+La interfaz está traducida a español, inglés, alemán, italiano,
+portugués, griego y noruego; se cambia desde el menú **Idioma** de la
+barra superior y la elección se recuerda.
+
 ## Dónde guarda los datos
 
 Todo es local y offline: sin cuentas, sin nube, sin telemetría. Cada

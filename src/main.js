@@ -21,7 +21,7 @@ function estado(texto) {
 function fechaLegible(segundos) {
   const n = Number(segundos);
   if (!n) return "";
-  return new Date(n * 1000).toLocaleString("es-ES", {
+  return new Date(n * 1000).toLocaleString(localeActual(), {
     day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
 }
@@ -43,7 +43,7 @@ function pintarLista() {
     if (filtro && !item.nombre.toLowerCase().includes(filtro)) continue;
     const li = document.createElement("li");
     if (abierto && abierto.tipo === vista && abierto.datos.id === item.id) li.className = "activo";
-    li.textContent = item.nombre || "(sin nombre)";
+    li.textContent = item.nombre || t("sin_nombre");
     const fecha = document.createElement("span");
     fecha.className = "fecha";
     fecha.textContent = fechaLegible(item.modificado);
@@ -51,7 +51,7 @@ function pintarLista() {
     li.onclick = () => abrir(vista, item.id);
     ul.appendChild(li);
   }
-  $("#estado-derecha").textContent = `${lista.length} elementos`;
+  $("#estado-derecha").textContent = t("elementos", { n: lista.length });
 }
 
 async function abrir(tipo, id) {
@@ -64,27 +64,27 @@ async function abrir(tipo, id) {
 function nuevoDatos(tipo) {
   if (tipo === "prompts") {
     return {
-      id: "", nombre: "Nuevo prompt", modificado: "",
+      id: "", nombre: t("nuevo_prompt"), modificado: "",
       secciones: [
-        { titulo: "Contexto", contenido: "" },
-        { titulo: "Tarea", contenido: "" },
-        { titulo: "Límites", contenido: "" },
-        { titulo: "Formato de salida", contenido: "" },
-        { titulo: "Criterio de hecho", contenido: "" },
+        { titulo: t("def_contexto"), contenido: "" },
+        { titulo: t("def_tarea"), contenido: "" },
+        { titulo: t("def_limites"), contenido: "" },
+        { titulo: t("def_formato"), contenido: "" },
+        { titulo: t("def_criterio"), contenido: "" },
       ],
     };
   }
   if (tipo === "plantillas") {
     return {
-      id: "", nombre: "Nueva plantilla", modificado: "",
+      id: "", nombre: t("nueva_plantilla"), modificado: "",
       huecos: [
-        { tipo: "vacio", titulo: "Contexto" },
-        { tipo: "vacio", titulo: "Tarea" },
-        { tipo: "vacio", titulo: "Límites" },
+        { tipo: "vacio", titulo: t("def_contexto") },
+        { tipo: "vacio", titulo: t("def_tarea") },
+        { tipo: "vacio", titulo: t("def_limites") },
       ],
     };
   }
-  return { id: "", nombre: "Nueva sección", titulo: "Límites", contenido: "", modificado: "" };
+  return { id: "", nombre: t("seccion_nueva"), titulo: t("def_limites"), contenido: "", modificado: "" };
 }
 
 async function crearNuevo(tipo) {
@@ -103,7 +103,7 @@ function claveDatos(tipo) {
 }
 
 function programarGuardado() {
-  estado("Editando…");
+  estado(t("editando"));
   clearTimeout(temporizadorGuardado);
   temporizadorGuardado = setTimeout(guardarAbierto, 600);
 }
@@ -116,20 +116,20 @@ async function guardarAbierto() {
     });
     abierto.datos.id = guardado.id;
     abierto.datos.modificado = guardado.modificado;
-    estado("Guardado automáticamente");
+    estado(t("guardado"));
     if (abierto.tipo === "secciones") await cargarBiblioteca();
     if (abierto.tipo === vista) await cargarLista();
   } catch (e) {
-    estado(`Error al guardar: ${e}`);
+    estado(t("error_guardar", { e }));
   }
 }
 
 function subtitulo() {
   if (!abierto) return "";
-  const fecha = abierto.datos.modificado ? ` · Última edición: ${fechaLegible(abierto.datos.modificado)}` : "";
-  if (abierto.tipo === "prompts") return `Prompt · ${abierto.datos.secciones.length} secciones${fecha}`;
-  if (abierto.tipo === "plantillas") return `Plantilla · ${abierto.datos.huecos.length} huecos${fecha}`;
-  return `Sección de biblioteca${fecha}`;
+  const fecha = abierto.datos.modificado ? ` · ${t("ultima_edicion", { fecha: fechaLegible(abierto.datos.modificado) })}` : "";
+  if (abierto.tipo === "prompts") return `${t("subtitulo_prompt", { n: abierto.datos.secciones.length })}${fecha}`;
+  if (abierto.tipo === "plantillas") return `${t("subtitulo_plantilla", { n: abierto.datos.huecos.length })}${fecha}`;
+  return `${t("subtitulo_seccion")}${fecha}`;
 }
 
 function pintarEditor() {
@@ -142,7 +142,7 @@ function pintarEditor() {
   $("#subtitulo").textContent = subtitulo();
   $("#btn-plantilla").style.display = abierto.tipo === "prompts" ? "" : "none";
   $("#btn-copiar").style.display = abierto.tipo === "secciones" ? "none" : "";
-  $("#btn-copiar").title = abierto.tipo === "plantillas" ? "Crear prompt desde esta plantilla y copiarlo" : "Copiar prompt";
+  $("#btn-copiar").title = abierto.tipo === "plantillas" ? t("crear_y_copiar") : t("copiar_prompt");
   $("#anadir").style.display = abierto.tipo === "secciones" ? "none" : "";
 
   const contenedor = $("#secciones");
@@ -191,7 +191,7 @@ function tarjetaBase(indice, alMover) {
   const asa = document.createElement("div");
   asa.className = "asa";
   asa.textContent = "⠿";
-  asa.title = "Arrastra para reordenar";
+  asa.title = t("arrastrar");
   tarjeta.appendChild(asa);
   const cuerpo = document.createElement("div");
   cuerpo.className = "seccion-cuerpo";
@@ -223,21 +223,21 @@ function tarjetaSeccion({ titulo, contenido, alCambiarTitulo, alCambiarContenido
   const inputTitulo = document.createElement("input");
   inputTitulo.className = "seccion-titulo";
   inputTitulo.value = titulo;
-  inputTitulo.placeholder = "Título de la sección";
+  inputTitulo.placeholder = t("titulo_seccion");
   inputTitulo.oninput = () => alCambiarTitulo(inputTitulo.value);
   cabecera.appendChild(inputTitulo);
   if (alBorrar) {
     const borrar = document.createElement("button");
     borrar.className = "seccion-borrar";
     borrar.textContent = "✕";
-    borrar.title = "Eliminar sección";
+    borrar.title = t("eliminar_seccion");
     borrar.onclick = alBorrar;
     cabecera.appendChild(borrar);
   }
   cuerpo.appendChild(cabecera);
   const area = document.createElement("textarea");
   area.value = contenido;
-  area.placeholder = "Escribe aquí el contenido de la sección…";
+  area.placeholder = t("escribir_contenido");
   area.oninput = () => alCambiarContenido(area.value);
   cuerpo.appendChild(area);
   return tarjeta;
@@ -250,21 +250,21 @@ function tarjetaHueco(hueco, i) {
 
   const inputTitulo = document.createElement("input");
   inputTitulo.className = "seccion-titulo";
-  inputTitulo.placeholder = "Título de la sección";
+  inputTitulo.placeholder = t("titulo_seccion");
   if (hueco.tipo !== "biblioteca") {
     inputTitulo.value = hueco.titulo;
     inputTitulo.oninput = () => { hueco.titulo = inputTitulo.value; programarGuardado(); };
   } else {
     const ref = biblioteca.find((b) => b.id === hueco.seccion_id);
-    inputTitulo.value = ref ? ref.nombre : "(sección eliminada)";
+    inputTitulo.value = ref ? ref.nombre : t("seccion_eliminada");
     inputTitulo.disabled = true;
   }
   cabecera.appendChild(inputTitulo);
 
   const selector = document.createElement("select");
   selector.className = "seccion-tipo";
-  selector.title = "Tipo de hueco";
-  for (const [valor, texto] of [["vacio", "Vacío"], ["fijo", "Contenido fijo"], ["biblioteca", "De la biblioteca"]]) {
+  selector.title = t("tipo_hueco");
+  for (const [valor, texto] of [["vacio", t("hueco_vacio")], ["fijo", t("hueco_fijo")], ["biblioteca", t("hueco_biblioteca")]]) {
     const op = document.createElement("option");
     op.value = valor;
     op.textContent = texto;
@@ -272,12 +272,12 @@ function tarjetaHueco(hueco, i) {
   }
   selector.value = hueco.tipo;
   selector.onchange = () => {
-    const tituloActual = hueco.titulo || "Sección";
+    const tituloActual = hueco.titulo || t("seccion_nueva");
     if (selector.value === "vacio") abierto.datos.huecos[i] = { tipo: "vacio", titulo: tituloActual };
     else if (selector.value === "fijo") abierto.datos.huecos[i] = { tipo: "fijo", titulo: tituloActual, contenido: hueco.contenido || "" };
     else {
       if (!biblioteca.length) {
-        estado("La biblioteca está vacía: crea primero una sección reutilizable");
+        estado(t("biblioteca_vacia"));
         selector.value = hueco.tipo;
         return;
       }
@@ -291,7 +291,7 @@ function tarjetaHueco(hueco, i) {
   if (hueco.tipo === "biblioteca") {
     const selectorSeccion = document.createElement("select");
     selectorSeccion.className = "seccion-tipo";
-    selectorSeccion.title = "Sección de la biblioteca";
+    selectorSeccion.title = t("seccion_de_biblioteca");
     for (const b of biblioteca) {
       const op = document.createElement("option");
       op.value = b.id;
@@ -306,7 +306,7 @@ function tarjetaHueco(hueco, i) {
   const borrar = document.createElement("button");
   borrar.className = "seccion-borrar";
   borrar.textContent = "✕";
-  borrar.title = "Eliminar hueco";
+  borrar.title = t("eliminar_hueco");
   borrar.onclick = () => { abierto.datos.huecos.splice(i, 1); pintarEditor(); programarGuardado(); };
   cabecera.appendChild(borrar);
   cuerpo.appendChild(cabecera);
@@ -314,16 +314,16 @@ function tarjetaHueco(hueco, i) {
   const area = document.createElement("textarea");
   if (hueco.tipo === "fijo") {
     area.value = hueco.contenido;
-    area.placeholder = "Contenido que llegará ya escrito al usar la plantilla…";
+    area.placeholder = t("contenido_fijo_placeholder");
     area.oninput = () => { hueco.contenido = area.value; programarGuardado(); };
   } else if (hueco.tipo === "vacio") {
     area.value = "";
     area.disabled = true;
-    area.placeholder = "Hueco vacío: se rellenará al crear un prompt desde la plantilla.";
+    area.placeholder = t("hueco_vacio_placeholder");
   } else {
     area.value = "";
     area.disabled = true;
-    area.placeholder = "El contenido viene de la biblioteca de secciones.";
+    area.placeholder = t("hueco_biblioteca_placeholder");
   }
   cuerpo.appendChild(area);
   return tarjeta;
@@ -346,12 +346,12 @@ async function copiarAbierto() {
   }
   if (abierto.tipo !== "prompts") return;
   await navigator.clipboard.writeText(textoPrompt(abierto.datos));
-  estado("Prompt copiado al portapapeles");
+  estado(t("copiado"));
 }
 
 async function crearDesdePlantilla(copiarDespues) {
   if (!abierto || abierto.tipo !== "plantillas") {
-    estado("Abre primero una plantilla");
+    estado(t("abre_plantilla"));
     return;
   }
   await guardarAbierto();
@@ -363,9 +363,9 @@ async function crearDesdePlantilla(copiarDespues) {
   pintarEditor();
   if (copiarDespues) {
     await navigator.clipboard.writeText(textoPrompt(prompt));
-    estado("Prompt creado desde la plantilla y copiado");
+    estado(t("creado_y_copiado"));
   } else {
-    estado("Prompt creado desde la plantilla");
+    estado(t("creado_desde_plantilla"));
   }
 }
 
@@ -384,17 +384,17 @@ function mostrarModal(titulo, construirCuerpo, alAceptar) {
 
 function usarComoPlantilla() {
   if (!abierto || abierto.tipo !== "prompts") {
-    estado("Abre primero un prompt");
+    estado(t("abre_prompt"));
     return;
   }
   const prompt = abierto.datos;
   const guardarContenido = prompt.secciones.map(() => true);
-  mostrarModal("Usar como plantilla", (cuerpo) => {
+  mostrarModal(t("usar_como_plantilla_corto"), (cuerpo) => {
     const intro = document.createElement("p");
-    intro.textContent = "La plantilla guardará la estructura de secciones. Marca cuáles conservan su contenido como fijo; el resto quedará vacío para rellenar.";
+    intro.textContent = t("plantilla_intro");
     cuerpo.appendChild(intro);
     const etiqueta = document.createElement("label");
-    etiqueta.textContent = "Nombre de la plantilla";
+    etiqueta.textContent = t("nombre_plantilla");
     cuerpo.appendChild(etiqueta);
     const input = document.createElement("input");
     input.type = "text";
@@ -409,7 +409,7 @@ function usarComoPlantilla() {
       check.checked = guardarContenido[i];
       check.onchange = () => { guardarContenido[i] = check.checked; };
       fila.appendChild(check);
-      fila.appendChild(document.createTextNode(`Guardar el contenido de «${seccion.titulo}» como fijo`));
+      fila.appendChild(document.createTextNode(t("guardar_contenido_de", { titulo: seccion.titulo })));
       cuerpo.appendChild(fila);
     });
   }, async () => {
@@ -430,19 +430,19 @@ function usarComoPlantilla() {
     abierto = { tipo: "plantillas", datos: guardada };
     await cargarLista();
     pintarEditor();
-    estado("Plantilla creada desde el prompt");
+    estado(t("plantilla_creada"));
   });
 }
 
 function anadirDesdeBiblioteca() {
   if (!abierto) return;
   if (!biblioteca.length) {
-    estado("La biblioteca está vacía: crea primero una sección reutilizable");
+    estado(t("biblioteca_vacia"));
     return;
   }
-  mostrarModal("Añadir desde la biblioteca", (cuerpo) => {
+  mostrarModal(t("anadir_desde_biblioteca_titulo"), (cuerpo) => {
     const etiqueta = document.createElement("label");
-    etiqueta.textContent = "Sección reutilizable";
+    etiqueta.textContent = t("seccion_reutilizable");
     cuerpo.appendChild(etiqueta);
     const selector = document.createElement("select");
     selector.id = "modal-seccion-biblioteca";
@@ -471,9 +471,9 @@ function anadirDesdeBiblioteca() {
 async function eliminarAbierto() {
   if (!abierto) return;
   const nombre = abierto.datos.nombre;
-  mostrarModal("Eliminar", (cuerpo) => {
+  mostrarModal(t("eliminar"), (cuerpo) => {
     const p = document.createElement("p");
-    p.textContent = `¿Eliminar «${nombre}»? Esta acción no se puede deshacer.`;
+    p.textContent = t("confirmar_eliminar", { nombre });
     cuerpo.appendChild(p);
   }, async () => {
     try {
@@ -482,7 +482,7 @@ async function eliminarAbierto() {
       abierto = null;
       pintarEditor();
       await cargarLista();
-      estado("Eliminado");
+      estado(t("eliminado"));
     } catch (e) {
       estado(String(e));
     }
@@ -490,9 +490,9 @@ async function eliminarAbierto() {
 }
 
 function acercaDe() {
-  mostrarModal("Acerca de PromptCenter", (cuerpo) => {
+  mostrarModal(t("acerca_de"), (cuerpo) => {
     const p = document.createElement("p");
-    p.textContent = "PromptCenter organiza tus prompts por secciones, con plantillas de estructura y una biblioteca de secciones reutilizables. Todo se guarda en archivos JSON en tu equipo, sin cuentas ni nube. Proyecto de dsco.es.";
+    p.textContent = t("acerca_texto");
     cuerpo.appendChild(p);
   }, async () => {});
 }
@@ -526,8 +526,8 @@ $("#btn-copiar").onclick = copiarAbierto;
 $("#btn-plantilla").onclick = usarComoPlantilla;
 $("#btn-anadir").onclick = () => {
   if (!abierto) return;
-  if (abierto.tipo === "prompts") abierto.datos.secciones.push({ titulo: "Nueva sección", contenido: "" });
-  else if (abierto.tipo === "plantillas") abierto.datos.huecos.push({ tipo: "vacio", titulo: "Nueva sección" });
+  if (abierto.tipo === "prompts") abierto.datos.secciones.push({ titulo: t("seccion_nueva"), contenido: "" });
+  else if (abierto.tipo === "plantillas") abierto.datos.huecos.push({ tipo: "vacio", titulo: t("seccion_nueva") });
   pintarEditor();
   programarGuardado();
 };
@@ -586,7 +586,46 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
+
+// ---------- Idioma ----------
+
+function aplicarIdioma() {
+  document.documentElement.lang = idiomaActual;
+  document.querySelectorAll("[data-i18n]").forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  $("#buscador").placeholder = t("buscar");
+  $("#nuevo").textContent = t("nuevo");
+  $("#btn-plantilla").title = t("usar_como_plantilla_corto");
+  $("#btn-plantilla").setAttribute("aria-label", t("usar_como_plantilla_corto"));
+  $("#btn-copiar").setAttribute("aria-label", t("copiar_prompt"));
+  document.querySelectorAll("#menu-idiomas button").forEach((b) => {
+    b.textContent = (b.dataset.idioma === idiomaActual ? "✓ " : "") +
+      IDIOMAS.find((i) => i.codigo === b.dataset.idioma).nombre;
+  });
+  pintarLista();
+  pintarEditor();
+}
+
+function construirMenuIdiomas() {
+  const menu = $("#menu-idiomas");
+  for (const idioma of IDIOMAS) {
+    const boton = document.createElement("button");
+    boton.dataset.idioma = idioma.codigo;
+    boton.textContent = idioma.nombre;
+    boton.onclick = () => {
+      idiomaActual = idioma.codigo;
+      localStorage.setItem("promptcenter-idioma", idiomaActual);
+      document.querySelectorAll(".menu-item").forEach((m) => m.classList.remove("abierto"));
+      aplicarIdioma();
+    };
+    menu.appendChild(boton);
+  }
+}
+
 (async () => {
+  construirMenuIdiomas();
+  aplicarIdioma();
   await cargarBiblioteca();
   await cargarLista();
   if (lista.length) await abrir("prompts", lista[0].id);
