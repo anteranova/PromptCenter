@@ -361,3 +361,33 @@ mark {
   margin: 0;
   border-radius: 2px;
 }
+
+/* Editor de etiquetas */
+.etiquetas-fila { display: flex; gap: 8px; }
+.etiquetas-fila input { flex: 1; min-width: 0; }
+.etiquetas-lista { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; min-height: 26px; }
+.tag.editable {
+  font-size: 12px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  cursor: grab;
+  user-select: none;
+  color: var(--texto);
+}
+.tag.editable:active { cursor: grabbing; }
+.tag.editable.seleccionada { border-color: var(--acento); background: rgba(47, 111, 214, 0.25); }
+.tag.editable.arrastrando { opacity: 0.45; }
+.papelera {
+  margin-top: 14px;
+  border: 1px dashed var(--borde);
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+  color: var(--texto-suave);
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.papelera.encima { border-color: var(--peligro); color: var(--peligro); background: rgba(216, 84, 84, 0.12); }

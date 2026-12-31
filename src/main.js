@@ -576,20 +576,117 @@ async function duplicarAbierto() {
 
 function editarEtiquetas() {
   if (!abierto || abierto.tipo !== "prompts") return;
+  let etiquetas = [...(abierto.datos.tags || [])];
   mostrarModal(t("editar_etiquetas"), (cuerpo) => {
     const intro = document.createElement("p");
     intro.textContent = t("etiquetas_ayuda");
     cuerpo.appendChild(intro);
+
+    const fila = document.createElement("div");
+    fila.className = "etiquetas-fila";
     const input = document.createElement("input");
     input.type = "text";
-    input.id = "modal-etiquetas";
-    input.value = (abierto.datos.tags || []).join(", ");
-    cuerpo.appendChild(input);
+    input.id = "modal-etiqueta-nueva";
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.textContent = t("anadir");
+    fila.append(input, boton);
+    cuerpo.appendChild(fila);
+
+    const listaTags = document.createElement("div");
+    listaTags.className = "etiquetas-lista";
+    cuerpo.appendChild(listaTags);
+
+    const papelera = document.createElement("div");
+    papelera.className = "papelera";
+    papelera.hidden = true;
+    papelera.innerHTML =
+      '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7"/></svg>';
+    const textoPapelera = document.createElement("span");
+    textoPapelera.textContent = t("arrastrar_papelera");
+    papelera.appendChild(textoPapelera);
+    cuerpo.appendChild(papelera);
+
+    let arrastrada = null;
+
+    function pintarTags() {
+      listaTags.innerHTML = "";
+      etiquetas.forEach((tag, indice) => {
+        const chip = document.createElement("span");
+        chip.className = "tag editable";
+        chip.textContent = tag;
+        chip.draggable = true;
+        chip.onclick = () => {
+          listaTags.querySelectorAll(".tag").forEach((c) => c.classList.remove("seleccionada"));
+          chip.classList.add("seleccionada");
+          papelera.hidden = false;
+        };
+        chip.ondragstart = (e) => {
+          arrastrada = indice;
+          chip.classList.add("arrastrando");
+          papelera.hidden = false;
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", tag);
+        };
+        chip.ondragend = () => {
+          arrastrada = null;
+          papelera.classList.remove("encima");
+          pintarTags();
+        };
+        chip.ondragover = (e) => {
+          if (arrastrada === null || arrastrada === indice) return;
+          e.preventDefault();
+          const rect = chip.getBoundingClientRect();
+          const despues = e.clientX > rect.left + rect.width / 2;
+          const destino = despues ? indice + 1 : indice;
+          const [movida] = etiquetas.splice(arrastrada, 1);
+          const ajuste = arrastrada < destino ? destino - 1 : destino;
+          etiquetas.splice(ajuste, 0, movida);
+          arrastrada = ajuste;
+          pintarTags();
+          const chips = listaTags.querySelectorAll(".tag");
+          if (chips[ajuste]) chips[ajuste].classList.add("arrastrando");
+        };
+        listaTags.appendChild(chip);
+      });
+    }
+
+    papelera.ondragover = (e) => {
+      if (arrastrada === null) return;
+      e.preventDefault();
+      papelera.classList.add("encima");
+    };
+    papelera.ondragleave = () => papelera.classList.remove("encima");
+    papelera.ondrop = (e) => {
+      e.preventDefault();
+      if (arrastrada !== null) etiquetas.splice(arrastrada, 1);
+      arrastrada = null;
+      papelera.classList.remove("encima");
+      papelera.hidden = true;
+      pintarTags();
+    };
+
+    function anadir() {
+      const valor = input.value.trim();
+      if (valor && !etiquetas.includes(valor)) {
+        etiquetas.push(valor);
+        pintarTags();
+      }
+      input.value = "";
+      input.focus();
+    }
+    boton.onclick = anadir;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        anadir();
+      }
+    };
+
+    pintarTags();
+    setTimeout(() => input.focus(), 0);
   }, async () => {
-    abierto.datos.tags = $("#modal-etiquetas").value
-      .split(",")
-      .map((tag) => tag.trim())
-      .filter((tag, i, arr) => tag !== "" && arr.indexOf(tag) === i);
+    abierto.datos.tags = etiquetas;
     await guardarAbierto();
   });
 }
