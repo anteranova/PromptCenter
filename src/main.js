@@ -535,9 +535,12 @@ $("#btn-anadir-biblioteca").onclick = anadirDesdeBiblioteca;
 
 document.querySelectorAll(".menu-item").forEach((item) => {
   item.addEventListener("click", (e) => {
+    // El clic puede caer en la etiqueta (span) del menú, no solo en el
+    // contenedor; solo se ignora si cae dentro del desplegable.
+    if (e.target.closest(".menu-drop")) return;
     const yaAbierto = item.classList.contains("abierto");
     document.querySelectorAll(".menu-item").forEach((m) => m.classList.remove("abierto"));
-    if (!yaAbierto && e.target === item) item.classList.add("abierto");
+    if (!yaAbierto) item.classList.add("abierto");
   });
   item.addEventListener("mouseenter", () => {
     if (document.querySelector(".menu-item.abierto")) {
