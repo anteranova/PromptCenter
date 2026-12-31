@@ -13,6 +13,9 @@
 
 * { box-sizing: border-box; }
 
+/* El atributo hidden debe ganar siempre a los display de las clases */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   height: 100%;
