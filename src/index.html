@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PromptCenter</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <nav id="menu">
+    <div class="menu-item" data-menu="archivo">Archivo
+      <div class="menu-drop">
+        <button data-accion="nuevo-prompt">Nuevo prompt</button>
+        <button data-accion="nueva-plantilla">Nueva plantilla</button>
+        <button data-accion="nueva-seccion">Nueva sección de biblioteca</button>
+        <hr />
+        <button data-accion="eliminar">Eliminar elemento abierto</button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="editar">Editar
+      <div class="menu-drop">
+        <button data-accion="copiar">Copiar prompt</button>
+        <button data-accion="anadir-seccion">Añadir sección</button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="ver">Ver
+      <div class="menu-drop">
+        <button data-accion="ver-prompts">Prompts</button>
+        <button data-accion="ver-plantillas">Plantillas</button>
+        <button data-accion="ver-secciones">Biblioteca de secciones</button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="plantillas">Plantillas
+      <div class="menu-drop">
+        <button data-accion="usar-como-plantilla">Usar el prompt abierto como plantilla</button>
+        <button data-accion="crear-desde-plantilla">Crear prompt desde la plantilla abierta</button>
+      </div>
+    </div>
+    <div class="menu-item" data-menu="ayuda">Ayuda
+      <div class="menu-drop">
+        <button data-accion="acerca">Acerca de PromptCenter</button>
+      </div>
+    </div>
+  </nav>
+
+  <div id="app">
+    <aside id="lateral">
+      <div id="pestanas">
+        <button data-vista="prompts" class="activa">Prompts</button>
+        <button data-vista="plantillas">Plantillas</button>
+        <button data-vista="secciones">Secciones</button>
+      </div>
+      <input id="buscador" type="search" placeholder="Buscar…" />
+      <ul id="lista"></ul>
+      <button id="nuevo">+ Nuevo</button>
+    </aside>
+
+    <main id="editor">
+      <div id="vacio">
+        <p>Selecciona un elemento de la lista o crea uno nuevo.</p>
+      </div>
+      <div id="contenido" hidden>
+        <header id="cabecera">
+          <div>
+            <input id="nombre" type="text" />
+            <div id="subtitulo"></div>
+          </div>
+          <div id="acciones">
+            <button id="btn-plantilla" class="icono" title="Usar como plantilla" aria-label="Usar como plantilla">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="3" y1="15" x2="21" y2="15"/></svg>
+            </button>
+            <button id="btn-copiar" class="icono primario" title="Copiar prompt" aria-label="Copiar prompt">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>
+            </button>
+          </div>
+        </header>
+        <div id="secciones"></div>
+        <div id="anadir">
+          <button id="btn-anadir">+ Añadir sección</button>
+          <button id="btn-anadir-biblioteca">+ Desde la biblioteca</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <footer id="estado"><span id="estado-texto">Listo</span><span id="estado-derecha"></span></footer>
+
+  <div id="modal-fondo" hidden>
+    <div id="modal">
+      <h2 id="modal-titulo"></h2>
+      <div id="modal-cuerpo"></div>
+      <div id="modal-botones">
+        <button id="modal-cancelar">Cancelar</button>
+        <button id="modal-aceptar" class="primario">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="main.js"></script>
+</body>
+</html>
