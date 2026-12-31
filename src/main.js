@@ -35,15 +35,67 @@ async function cargarLista() {
   pintarLista();
 }
 
+function resaltar(texto, filtro) {
+  const fragmento = document.createDocumentFragment();
+  if (!filtro) {
+    fragmento.appendChild(document.createTextNode(texto));
+    return fragmento;
+  }
+  const minusculas = texto.toLowerCase();
+  let desde = 0;
+  let indice = minusculas.indexOf(filtro, desde);
+  while (indice !== -1) {
+    if (indice > desde) fragmento.appendChild(document.createTextNode(texto.slice(desde, indice)));
+    const marca = document.createElement("mark");
+    marca.textContent = texto.slice(indice, indice + filtro.length);
+    fragmento.appendChild(marca);
+    desde = indice + filtro.length;
+    indice = minusculas.indexOf(filtro, desde);
+  }
+  if (desde < texto.length) fragmento.appendChild(document.createTextNode(texto.slice(desde)));
+  return fragmento;
+}
+
 function pintarLista() {
   const filtro = $("#buscador").value.trim().toLowerCase();
   const ul = $("#lista");
   ul.innerHTML = "";
   for (const item of lista) {
-    if (filtro && !item.nombre.toLowerCase().includes(filtro)) continue;
+    const tags = item.tags || [];
+    const coincideNombre = !filtro || item.nombre.toLowerCase().includes(filtro);
+    const tagCoincidente = filtro
+      ? tags.find((tag) => tag.toLowerCase().includes(filtro))
+      : null;
+    if (filtro && !coincideNombre && !tagCoincidente) continue;
     const li = document.createElement("li");
     if (abierto && abierto.tipo === vista && abierto.datos.id === item.id) li.className = "activo";
-    li.textContent = item.nombre || t("sin_nombre");
+    const nombre = document.createElement("span");
+    nombre.appendChild(resaltar(item.nombre || t("sin_nombre"), filtro));
+    li.appendChild(nombre);
+    if (tags.length) {
+      // Si la coincidencia está en un tag que quedaría oculto tras el
+      // +X, ese tag pasa a ser el primero para que se vea resaltado.
+      let ordenados = tags;
+      if (tagCoincidente && tags.indexOf(tagCoincidente) >= 3) {
+        ordenados = [tagCoincidente, ...tags.filter((tag) => tag !== tagCoincidente)];
+      }
+      const contenedorTags = document.createElement("span");
+      contenedorTags.className = "tags";
+      for (const tag of ordenados.slice(0, 3)) {
+        const chip = document.createElement("span");
+        chip.className = "tag";
+        chip.appendChild(resaltar(tag, filtro));
+        contenedorTags.appendChild(chip);
+      }
+      if (ordenados.length > 3) {
+        const mas = document.createElement("span");
+        mas.className = "tag mas";
+        mas.textContent = `+${ordenados.length - 3}`;
+        mas.title = tags.join(", ");
+        contenedorTags.appendChild(mas);
+      }
+      li.appendChild(contenedorTags);
+    }
     const fecha = document.createElement("span");
     fecha.className = "fecha";
     fecha.textContent = fechaLegible(item.modificado);
@@ -64,7 +116,7 @@ async function abrir(tipo, id) {
 function nuevoDatos(tipo) {
   if (tipo === "prompts") {
     return {
-      id: "", nombre: t("nuevo_prompt"), modificado: "",
+      id: "", nombre: t("nuevo_prompt"), modificado: "", tags: [],
       secciones: [
         { titulo: t("def_contexto"), contenido: "" },
         { titulo: t("def_tarea"), contenido: "" },
@@ -140,10 +192,16 @@ function pintarEditor() {
 
   $("#nombre").value = abierto.datos.nombre;
   $("#subtitulo").textContent = subtitulo();
-  $("#btn-plantilla").style.display = abierto.tipo === "prompts" ? "" : "none";
-  $("#btn-copiar").style.display = abierto.tipo === "secciones" ? "none" : "";
-  $("#btn-copiar").title = abierto.tipo === "plantillas" ? t("crear_y_copiar") : t("copiar_prompt");
-  $("#anadir").style.display = abierto.tipo === "secciones" ? "none" : "";
+  const esPrompt = abierto.tipo === "prompts";
+  const esPlantilla = abierto.tipo === "plantillas";
+  $("#btn-anadir").disabled = !(esPrompt || esPlantilla);
+  $("#btn-anadir-biblioteca").disabled = !(esPrompt || esPlantilla);
+  $("#btn-etiquetas").disabled = !esPrompt;
+  $("#btn-duplicar").disabled = false;
+  $("#btn-borrar").disabled = false;
+  $("#btn-plantilla").disabled = !esPrompt;
+  $("#btn-copiar").disabled = !(esPrompt || esPlantilla);
+  $("#btn-copiar").title = esPlantilla ? t("crear_y_copiar") : t("copiar_prompt");
 
   const contenedor = $("#secciones");
   contenedor.innerHTML = "";
@@ -497,6 +555,45 @@ function acercaDe() {
   }, async () => {});
 }
 
+
+async function duplicarAbierto() {
+  if (!abierto) return;
+  await guardarAbierto();
+  const copia = JSON.parse(JSON.stringify(abierto.datos));
+  copia.id = "";
+  copia.nombre = t("copia_de", { nombre: abierto.datos.nombre });
+  const guardada = await invoke(COMANDOS[abierto.tipo].guardar, {
+    [claveDatos(abierto.tipo)]: copia,
+  });
+  abierto = { tipo: abierto.tipo, datos: guardada };
+  if (abierto.tipo === "secciones") await cargarBiblioteca();
+  vista = abierto.tipo;
+  actualizarPestanas();
+  await cargarLista();
+  pintarEditor();
+  estado(t("duplicado"));
+}
+
+function editarEtiquetas() {
+  if (!abierto || abierto.tipo !== "prompts") return;
+  mostrarModal(t("editar_etiquetas"), (cuerpo) => {
+    const intro = document.createElement("p");
+    intro.textContent = t("etiquetas_ayuda");
+    cuerpo.appendChild(intro);
+    const input = document.createElement("input");
+    input.type = "text";
+    input.id = "modal-etiquetas";
+    input.value = (abierto.datos.tags || []).join(", ");
+    cuerpo.appendChild(input);
+  }, async () => {
+    abierto.datos.tags = $("#modal-etiquetas").value
+      .split(",")
+      .map((tag) => tag.trim())
+      .filter((tag, i, arr) => tag !== "" && arr.indexOf(tag) === i);
+    await guardarAbierto();
+  });
+}
+
 // ---------- Menú y eventos ----------
 
 function actualizarPestanas() {
@@ -532,6 +629,9 @@ $("#btn-anadir").onclick = () => {
   programarGuardado();
 };
 $("#btn-anadir-biblioteca").onclick = anadirDesdeBiblioteca;
+$("#btn-etiquetas").onclick = editarEtiquetas;
+$("#btn-duplicar").onclick = duplicarAbierto;
+$("#btn-borrar").onclick = eliminarAbierto;
 
 document.querySelectorAll(".menu-item").forEach((item) => {
   item.addEventListener("click", (e) => {
@@ -599,8 +699,19 @@ function aplicarIdioma() {
   });
   $("#buscador").placeholder = t("buscar");
   $("#nuevo").textContent = t("nuevo");
+  $("#btn-anadir").title = t("anadir_seccion");
+  $("#btn-anadir").setAttribute("aria-label", t("anadir_seccion"));
+  $("#btn-anadir-biblioteca").title = t("anadir_desde_biblioteca_titulo");
+  $("#btn-anadir-biblioteca").setAttribute("aria-label", t("anadir_desde_biblioteca_titulo"));
+  $("#btn-etiquetas").title = t("etiquetas");
+  $("#btn-etiquetas").setAttribute("aria-label", t("etiquetas"));
+  $("#btn-duplicar").title = t("duplicar");
+  $("#btn-duplicar").setAttribute("aria-label", t("duplicar"));
+  $("#btn-borrar").title = t("borrar");
+  $("#btn-borrar").setAttribute("aria-label", t("borrar"));
   $("#btn-plantilla").title = t("usar_como_plantilla_corto");
   $("#btn-plantilla").setAttribute("aria-label", t("usar_como_plantilla_corto"));
+  $("#btn-copiar").title = abierto && abierto.tipo === "plantillas" ? t("crear_y_copiar") : t("copiar_prompt");
   $("#btn-copiar").setAttribute("aria-label", t("copiar_prompt"));
   document.querySelectorAll("#menu-idiomas button").forEach((b) => {
     b.textContent = (b.dataset.idioma === idiomaActual ? "✓ " : "") +

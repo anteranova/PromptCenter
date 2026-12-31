@@ -332,3 +332,32 @@ button.icono { width: 38px; height: 38px; padding: 0; display: grid; place-items
   border-bottom: 1px solid var(--borde);
 }
 #modal-botones { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+
+/* Botonera superior */
+button.icono:disabled { opacity: 0.35; cursor: default; }
+button.icono:disabled:hover { background: var(--panel); }
+button.icono.peligro:hover:not(:disabled) { color: var(--peligro); border-color: var(--peligro); }
+
+/* Etiquetas en la barra lateral */
+.tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+.tag {
+  font-size: 10.5px;
+  line-height: 1.5;
+  padding: 0 6px;
+  border: 1px solid var(--borde);
+  border-radius: 8px;
+  color: var(--texto-suave);
+  background: var(--panel);
+  white-space: nowrap;
+}
+#lista li.activo .tag { background: rgba(255, 255, 255, 0.16); border-color: rgba(255, 255, 255, 0.35); color: #eaf2fb; }
+.tag.mas { cursor: help; }
+
+/* Resaltado de búsqueda: solo fondo, sin mover ni redimensionar el texto */
+mark {
+  background: rgba(232, 169, 12, 0.45);
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  border-radius: 2px;
+}

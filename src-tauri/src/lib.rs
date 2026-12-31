@@ -18,6 +18,8 @@ pub struct Prompt {
     pub id: String,
     pub nombre: String,
     pub secciones: Vec<Seccion>,
+    #[serde(default)]
+    pub tags: Vec<String>,
     pub modificado: String,
 }
 
@@ -55,6 +57,8 @@ pub struct Resumen {
     pub id: String,
     pub nombre: String,
     pub modificado: String,
+    #[serde(default)]
+    pub tags: Vec<String>,
 }
 
 // ---------- Almacenamiento en archivos JSON ----------
@@ -154,6 +158,7 @@ fn listar_prompts(app: AppHandle) -> Result<Vec<Resumen>, String> {
         id: p.id.clone(),
         nombre: p.nombre.clone(),
         modificado: p.modificado.clone(),
+        tags: p.tags.clone(),
     })
 }
 
@@ -185,6 +190,7 @@ fn listar_plantillas(app: AppHandle) -> Result<Vec<Resumen>, String> {
         id: p.id.clone(),
         nombre: p.nombre.clone(),
         modificado: p.modificado.clone(),
+        tags: Vec::new(),
     })
 }
 
@@ -238,6 +244,7 @@ fn crear_prompt_desde_plantilla(app: AppHandle, id: String) -> Result<Prompt, St
         id: nuevo_id(),
         nombre: plantilla.nombre.clone(),
         secciones,
+        tags: Vec::new(),
         modificado: ahora(),
     };
     guardar(&app, "prompts", &prompt.id.clone(), &prompt)?;
@@ -252,6 +259,7 @@ fn listar_secciones(app: AppHandle) -> Result<Vec<Resumen>, String> {
         id: s.id.clone(),
         nombre: s.nombre.clone(),
         modificado: s.modificado.clone(),
+        tags: Vec::new(),
     })
 }
 

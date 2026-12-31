@@ -29,7 +29,10 @@ the left and the editor on the right.
   each one and reorder them by dragging from the handle. The copy
   button (top right, with a tooltip) assembles the complete prompt as
   text with the section titles and puts it on the clipboard.
-  Everything is saved automatically as you type.
+  Everything is saved automatically as you type. Prompts can carry
+  **tags** to categorise them: they show as chips in the sidebar (at
+  most three, then a +N with a tooltip listing them all) and the
+  search box matches tag names too, highlighting what matched.
 - **Templates**: a template keeps only the **structure** of sections.
   Each slot can be empty (to fill in when used), hold fixed content
   that arrives already written, or reference a library section. From a
