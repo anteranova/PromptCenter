@@ -62,13 +62,14 @@ read, save and delete commands for the three entities.
 
 ## Download
 
-Every GitHub Actions build produces two Windows artifacts:
+Grab the latest version from the
+[Releases page](https://github.com/anteranova/PromptCenter/releases/latest):
 
-- **PromptCenter-portable**: the portable `.exe`, no installation.
-- **PromptCenter-instalador**: NSIS installer for the current user.
+- **PromptCenter-portable.exe**: the portable `.exe`, no installation.
+- **PromptCenter_0.1.0_x64-setup.exe**: NSIS installer for the current user.
 
-You will find them in the repository's *Actions* tab, in the latest
-"Compilar para Windows" run.
+The executables are not code-signed yet, so Windows SmartScreen may
+show "Windows protected your PC": click **More info → Run anyway**.
 
 ## Building from source
 
