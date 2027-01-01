@@ -934,10 +934,42 @@ function construirMenuIdiomas() {
   }
 }
 
+// Aviso de nueva versión: una sola petición a la API pública de
+// GitHub al arrancar. Sin internet o si falla, silencio total: la
+// app es local y esto nunca debe estorbar. No se envía ningún dato.
+async function comprobarActualizacion() {
+  try {
+    const actual = await window.__TAURI__.app.getVersion();
+    const respuesta = await fetch(
+      "https://api.github.com/repos/anteranova/PromptCenter/releases/latest",
+      { headers: { Accept: "application/vnd.github+json" } }
+    );
+    if (!respuesta.ok) return;
+    const datos = await respuesta.json();
+    const ultima = String(datos.tag_name || "").replace(/^v/, "");
+    const partes = (v) => v.split(".").map((n) => parseInt(n, 10) || 0);
+    const [a, b] = [partes(actual), partes(ultima)];
+    const esNueva = b.some((n, i) => n > (a[i] || 0) && b.slice(0, i).every((m, j) => m === (a[j] || 0)));
+    if (!esNueva || !datos.html_url) return;
+    const derecha = $("#estado-derecha");
+    const enlace = document.createElement("a");
+    enlace.href = "#";
+    enlace.textContent = t("nueva_version", { version: ultima });
+    enlace.onclick = (e) => {
+      e.preventDefault();
+      invoke("abrir_enlace", { url: datos.html_url });
+    };
+    derecha.replaceChildren(enlace);
+  } catch {
+    // Sin conexión: nada que avisar.
+  }
+}
+
 (async () => {
   construirMenuIdiomas();
   aplicarIdioma();
   await cargarBiblioteca();
   await cargarLista();
   if (lista.length) await abrir("prompts", lista[0].id);
+  comprobarActualizacion();
 })();

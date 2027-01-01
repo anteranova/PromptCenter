@@ -415,6 +415,24 @@ fn abrir_carpeta_datos(app: AppHandle) -> Result<(), String> {
     resultado.map(|_| ()).map_err(|e| format!("No se pudo abrir la carpeta: {e}"))
 }
 
+/// Abre un enlace externo en el navegador. Solo se aceptan URLs de
+/// GitHub: es el único destino que la interfaz necesita (releases).
+#[tauri::command]
+fn abrir_enlace(url: String) -> Result<(), String> {
+    if !url.starts_with("https://github.com/anteranova/PromptCenter") {
+        return Err("Enlace no permitido".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    let resultado = std::process::Command::new("cmd")
+        .args(["/C", "start", "", &url])
+        .spawn();
+    #[cfg(target_os = "macos")]
+    let resultado = std::process::Command::new("open").arg(&url).spawn();
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let resultado = std::process::Command::new("xdg-open").arg(&url).spawn();
+    resultado.map(|_| ()).map_err(|e| e.to_string())
+}
+
 /// Selector de carpeta del sistema; devuelve la ruta elegida o None.
 #[tauri::command]
 async fn elegir_carpeta(app: AppHandle) -> Option<String> {
@@ -548,6 +566,7 @@ pub fn run() {
             abrir_carpeta_datos,
             elegir_carpeta,
             cambiar_carpeta_datos,
+            abrir_enlace,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar PromptCenter");

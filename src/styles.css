@@ -394,3 +394,5 @@ mark {
 
 .contador { text-align: right; font-size: 11px; color: var(--texto-suave); padding: 2px 4px 0; }
 .ruta-actual { font-family: Consolas, monospace; font-size: 12px; word-break: break-all; opacity: .85; }
+#estado-derecha a { color: var(--acento, #7ab3ff); text-decoration: none; }
+#estado-derecha a:hover { text-decoration: underline; }

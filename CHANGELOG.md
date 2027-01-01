@@ -2,6 +2,10 @@
 
 All notable changes to PromptCenter are documented here.
 
+## Unreleased
+
+- On startup, if there is internet, PromptCenter checks GitHub for a newer release and shows a quiet download link in the status bar. No data is sent; without a connection it simply stays silent.
+
 ## 0.2.0 — 2027-01-01
 
 - Search now also looks inside the content of prompts, templates and library sections, not only names and tags.
