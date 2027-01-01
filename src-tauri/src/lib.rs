@@ -91,7 +91,12 @@ fn guardar_ajustes(app: &AppHandle, ajustes: &Ajustes) -> Result<(), String> {
     let base = carpeta_ajustes(app)?;
     fs::create_dir_all(&base).map_err(|e| e.to_string())?;
     let texto = serde_json::to_string_pretty(ajustes).map_err(|e| e.to_string())?;
-    fs::write(base.join("ajustes.json"), texto).map_err(|e| e.to_string())
+    // Escritura atómica, igual que los datos: un ajustes.json a medias
+    // haría que la app volviera a la carpeta por defecto sin avisar.
+    let ruta = base.join("ajustes.json");
+    let temporal = ruta.with_extension("json.tmp");
+    fs::write(&temporal, texto).map_err(|e| e.to_string())?;
+    fs::rename(&temporal, &ruta).map_err(|e| e.to_string())
 }
 
 /// Carpeta donde viven prompts/plantillas/secciones: la elegida en
@@ -435,6 +440,13 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
     };
     if destino == origen {
         return obtener_ajustes(app);
+    }
+    // Ni la carpeta nueva dentro de la actual ni al revés: al mover,
+    // los originales que se borran al final podrían ser las copias.
+    if destino.starts_with(&origen) || origen.starts_with(&destino) {
+        return Err(
+            "La carpeta nueva no puede estar dentro de la actual ni contenerla".to_string(),
+        );
     }
     fs::create_dir_all(&destino)
         .map_err(|e| format!("No se pudo crear la carpeta {}: {e}", destino.display()))?;
