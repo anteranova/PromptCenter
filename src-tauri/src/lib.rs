@@ -477,7 +477,21 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
             }
         }
         for (ruta_origen, ruta_destino) in &plan {
-            if let Err(e) = fs::copy(ruta_origen, ruta_destino) {
+            // Copiar y verificar tamaño: fs::copy devuelve los bytes
+            // escritos; si no coinciden con el original, la copia no
+            // es íntegra y se trata como un fallo más.
+            let resultado = fs::copy(ruta_origen, ruta_destino).and_then(|bytes| {
+                let esperado = fs::metadata(ruta_origen)?.len();
+                if bytes == esperado {
+                    Ok(bytes)
+                } else {
+                    Err(std::io::Error::new(
+                        std::io::ErrorKind::UnexpectedEof,
+                        format!("copia incompleta: {bytes} de {esperado} bytes"),
+                    ))
+                }
+            });
+            if let Err(e) = resultado {
                 // Deshacer las copias ya hechas, incluida la parcial
                 // de este fichero (disco lleno a mitad de copia): la
                 // carpeta vigente sigue siendo la de origen, intacta,
