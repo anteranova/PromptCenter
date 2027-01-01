@@ -18,7 +18,12 @@ the daily work of someone directing AI agents: the context is written
 once, your usual limits live in the library, and every new task starts
 from a template instead of a blank page.
 
-It is a [dsco.es](https://dsco.es) project.
+It is a [dsco.es](https://dsco.es) project. Website and documentation:
+[promptcenter.dsco.es](https://promptcenter.dsco.es).
+
+**[Download for Windows](https://github.com/anteranova/PromptCenter/releases/latest)**
+· [Screenshots](#why-it-exists) · [How to use it](#how-to-use-it) ·
+[Where the data lives](#where-the-data-lives)
 
 ![PromptCenter: a prompt built by sections](docs/screenshot-prompts.png)
 
@@ -59,7 +64,8 @@ in the top bar and the choice is remembered.
 
 Everything is local and offline: no accounts, no cloud, no telemetry.
 Each prompt, template and library section is a JSON file in the
-application data folder (`prompts/`, `plantillas/` and `secciones/`),
+application data folder (`%APPDATA%\es.dsco.promptcenter\`, with
+`prompts/`, `plantillas/` and `secciones/` inside),
 so you can copy them, back them up or version them in Git. The
 frontend never touches the disk: the Rust backend exposes the list,
 read, save and delete commands for the three entities.
