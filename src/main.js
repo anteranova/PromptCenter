@@ -66,7 +66,8 @@ function pintarLista() {
     const tagCoincidente = filtro
       ? tags.find((tag) => tag.toLowerCase().includes(filtro))
       : null;
-    if (filtro && !coincideNombre && !tagCoincidente) continue;
+    const coincideContenido = !!filtro && (item.buscable || "").includes(filtro);
+    if (filtro && !coincideNombre && !tagCoincidente && !coincideContenido) continue;
     const li = document.createElement("li");
     if (abierto && abierto.tipo === vista && abierto.datos.id === item.id) li.className = "activo";
     const nombre = document.createElement("span");
@@ -274,6 +275,22 @@ function tarjetaBase(indice, alMover) {
   return { tarjeta, cuerpo };
 }
 
+function contadorTexto(texto) {
+  const caracteres = texto.length;
+  const palabras = texto.trim() ? texto.trim().split(/\s+/).length : 0;
+  return t("contador", { caracteres, palabras });
+}
+
+function anadirContador(cuerpo, area) {
+  const contador = document.createElement("div");
+  contador.className = "contador";
+  contador.textContent = contadorTexto(area.value);
+  area.addEventListener("input", () => {
+    contador.textContent = contadorTexto(area.value);
+  });
+  cuerpo.appendChild(contador);
+}
+
 function tarjetaSeccion({ titulo, contenido, alCambiarTitulo, alCambiarContenido, alBorrar, indice, alMover }) {
   const { tarjeta, cuerpo } = tarjetaBase(indice, alMover);
   const cabecera = document.createElement("div");
@@ -298,6 +315,7 @@ function tarjetaSeccion({ titulo, contenido, alCambiarTitulo, alCambiarContenido
   area.placeholder = t("escribir_contenido");
   area.oninput = () => alCambiarContenido(area.value);
   cuerpo.appendChild(area);
+  anadirContador(cuerpo, area);
   return tarjeta;
 }
 
@@ -384,6 +402,7 @@ function tarjetaHueco(hueco, i) {
     area.placeholder = t("hueco_biblioteca_placeholder");
   }
   cuerpo.appendChild(area);
+  if (hueco.tipo === "fijo") anadirContador(cuerpo, area);
   return tarjeta;
 }
 
@@ -691,6 +710,81 @@ function editarEtiquetas() {
   });
 }
 
+async function abrirCarpetaDatos() {
+  try {
+    await invoke("abrir_carpeta_datos");
+  } catch (e) {
+    estado(String(e));
+  }
+}
+
+async function ajustesCarpeta() {
+  const info = await invoke("obtener_ajustes");
+  let rutaElegida = null;
+  mostrarModal(t("ajustes_carpeta_titulo"), (cuerpo) => {
+    const intro = document.createElement("p");
+    intro.textContent = t("ajustes_carpeta_intro");
+    cuerpo.appendChild(intro);
+    const actual = document.createElement("p");
+    actual.className = "ruta-actual";
+    actual.textContent = info.carpeta_datos;
+    cuerpo.appendChild(actual);
+    const fila = document.createElement("div");
+    fila.className = "etiquetas-fila";
+    const botonElegir = document.createElement("button");
+    botonElegir.type = "button";
+    botonElegir.textContent = t("elegir_carpeta");
+    const botonDefecto = document.createElement("button");
+    botonDefecto.type = "button";
+    botonDefecto.textContent = t("carpeta_por_defecto");
+    botonDefecto.disabled = info.carpeta_datos === info.carpeta_por_defecto;
+    fila.append(botonElegir, botonDefecto);
+    cuerpo.appendChild(fila);
+    const elegida = document.createElement("p");
+    elegida.className = "ruta-actual";
+    cuerpo.appendChild(elegida);
+    const filaMover = document.createElement("label");
+    filaMover.className = "fila-check";
+    const checkMover = document.createElement("input");
+    checkMover.type = "checkbox";
+    checkMover.id = "modal-mover-datos";
+    checkMover.checked = info.elementos > 0;
+    checkMover.disabled = info.elementos === 0;
+    filaMover.appendChild(checkMover);
+    filaMover.appendChild(document.createTextNode(
+      info.elementos > 0
+        ? t("mover_datos", { n: info.elementos })
+        : t("mover_datos_vacio")
+    ));
+    cuerpo.appendChild(filaMover);
+    botonElegir.onclick = async () => {
+      const ruta = await invoke("elegir_carpeta");
+      if (ruta) {
+        rutaElegida = ruta;
+        elegida.textContent = ruta;
+      }
+    };
+    botonDefecto.onclick = () => {
+      rutaElegida = "";
+      elegida.textContent = info.carpeta_por_defecto;
+    };
+  }, async () => {
+    if (rutaElegida === null) return;
+    try {
+      const mover = $("#modal-mover-datos").checked;
+      await invoke("cambiar_carpeta_datos", { ruta: rutaElegida, mover });
+      abierto = null;
+      pintarEditor();
+      await cargarBiblioteca();
+      await cargarLista();
+      if (lista.length) await abrir(vista, lista[0].id);
+      estado(t("carpeta_cambiada"));
+    } catch (e) {
+      estado(String(e));
+    }
+  });
+}
+
 // ---------- Menú y eventos ----------
 
 function actualizarPestanas() {
@@ -766,6 +860,8 @@ const ACCIONES = {
   "usar-como-plantilla": usarComoPlantilla,
   "crear-desde-plantilla": () => crearDesdePlantilla(false),
   "acerca": acercaDe,
+  "abrir-carpeta": abrirCarpetaDatos,
+  "ajustes-carpeta": ajustesCarpeta,
 };
 
 document.querySelectorAll("[data-accion]").forEach((boton) => {

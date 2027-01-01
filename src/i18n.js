@@ -13,6 +13,7 @@ const IDIOMAS = [
 
 const TRADUCCIONES = {
   es: {
+    menu_ajustes: "Ajustes", abrir_carpeta: "Abrir la carpeta de mis prompts", ajustes_carpeta: "Carpeta de datos…", ajustes_carpeta_titulo: "Carpeta de datos", ajustes_carpeta_intro: "Aquí viven tus prompts, plantillas y secciones como archivos JSON. Puedes moverlos a una carpeta sincronizada (Syncthing, Dropbox, red) para compartirlos entre tus equipos.", elegir_carpeta: "Elegir carpeta…", carpeta_por_defecto: "Usar la carpeta por defecto", mover_datos: "Mover mis {n} elementos a la carpeta nueva", mover_datos_vacio: "No hay elementos que mover", carpeta_cambiada: "Carpeta de datos cambiada", contador: "{caracteres} caracteres · {palabras} palabras", 
     menu_archivo: "Archivo", menu_editar: "Editar", menu_ver: "Ver",
     menu_plantillas: "Plantillas", menu_ayuda: "Ayuda", menu_idioma: "Idioma",
     nuevo_prompt: "Nuevo prompt", nueva_plantilla: "Nueva plantilla",
@@ -76,6 +77,7 @@ const TRADUCCIONES = {
     def_formato: "Formato de salida", def_criterio: "Criterio de hecho",
   },
   en: {
+    menu_ajustes: "Settings", abrir_carpeta: "Open my prompts folder", ajustes_carpeta: "Data folder…", ajustes_carpeta_titulo: "Data folder", ajustes_carpeta_intro: "Your prompts, templates and sections live here as JSON files. You can move them to a synced folder (Syncthing, Dropbox, network) to share them between your machines.", elegir_carpeta: "Choose folder…", carpeta_por_defecto: "Use the default folder", mover_datos: "Move my {n} items to the new folder", mover_datos_vacio: "No items to move", carpeta_cambiada: "Data folder changed", contador: "{caracteres} characters · {palabras} words", 
     menu_archivo: "File", menu_editar: "Edit", menu_ver: "View",
     menu_plantillas: "Templates", menu_ayuda: "Help", menu_idioma: "Language",
     nuevo_prompt: "New prompt", nueva_plantilla: "New template",
@@ -139,6 +141,7 @@ const TRADUCCIONES = {
     def_formato: "Output format", def_criterio: "Done criteria",
   },
   de: {
+    menu_ajustes: "Einstellungen", abrir_carpeta: "Ordner meiner Prompts öffnen", ajustes_carpeta: "Datenordner…", ajustes_carpeta_titulo: "Datenordner", ajustes_carpeta_intro: "Hier leben deine Prompts, Vorlagen und Abschnitte als JSON-Dateien. Du kannst sie in einen synchronisierten Ordner verschieben (Syncthing, Dropbox, Netzwerk), um sie zwischen deinen Rechnern zu teilen.", elegir_carpeta: "Ordner wählen…", carpeta_por_defecto: "Standardordner verwenden", mover_datos: "Meine {n} Elemente in den neuen Ordner verschieben", mover_datos_vacio: "Keine Elemente zu verschieben", carpeta_cambiada: "Datenordner geändert", contador: "{caracteres} Zeichen · {palabras} Wörter", 
     menu_archivo: "Datei", menu_editar: "Bearbeiten", menu_ver: "Ansicht",
     menu_plantillas: "Vorlagen", menu_ayuda: "Hilfe", menu_idioma: "Sprache",
     nuevo_prompt: "Neuer Prompt", nueva_plantilla: "Neue Vorlage",
@@ -202,6 +205,7 @@ const TRADUCCIONES = {
     def_formato: "Ausgabeformat", def_criterio: "Fertig-Kriterium",
   },
   it: {
+    menu_ajustes: "Impostazioni", abrir_carpeta: "Apri la cartella dei miei prompt", ajustes_carpeta: "Cartella dati…", ajustes_carpeta_titulo: "Cartella dati", ajustes_carpeta_intro: "Qui vivono i tuoi prompt, modelli e sezioni come file JSON. Puoi spostarli in una cartella sincronizzata (Syncthing, Dropbox, rete) per condividerli tra le tue macchine.", elegir_carpeta: "Scegli cartella…", carpeta_por_defecto: "Usa la cartella predefinita", mover_datos: "Sposta i miei {n} elementi nella nuova cartella", mover_datos_vacio: "Nessun elemento da spostare", carpeta_cambiada: "Cartella dati cambiata", contador: "{caracteres} caratteri · {palabras} parole", 
     menu_archivo: "File", menu_editar: "Modifica", menu_ver: "Visualizza",
     menu_plantillas: "Modelli", menu_ayuda: "Aiuto", menu_idioma: "Lingua",
     nuevo_prompt: "Nuovo prompt", nueva_plantilla: "Nuovo modello",
@@ -265,6 +269,7 @@ const TRADUCCIONES = {
     def_formato: "Formato di uscita", def_criterio: "Criterio di completamento",
   },
   pt: {
+    menu_ajustes: "Definições", abrir_carpeta: "Abrir a pasta dos meus prompts", ajustes_carpeta: "Pasta de dados…", ajustes_carpeta_titulo: "Pasta de dados", ajustes_carpeta_intro: "Aqui vivem os teus prompts, modelos e secções como ficheiros JSON. Podes movê-los para uma pasta sincronizada (Syncthing, Dropbox, rede) para os partilhar entre as tuas máquinas.", elegir_carpeta: "Escolher pasta…", carpeta_por_defecto: "Usar a pasta predefinida", mover_datos: "Mover os meus {n} elementos para a pasta nova", mover_datos_vacio: "Sem elementos para mover", carpeta_cambiada: "Pasta de dados alterada", contador: "{caracteres} caracteres · {palabras} palavras", 
     menu_archivo: "Ficheiro", menu_editar: "Editar", menu_ver: "Ver",
     menu_plantillas: "Modelos", menu_ayuda: "Ajuda", menu_idioma: "Idioma",
     nuevo_prompt: "Novo prompt", nueva_plantilla: "Novo modelo",
@@ -328,6 +333,7 @@ const TRADUCCIONES = {
     def_formato: "Formato de saída", def_criterio: "Critério de conclusão",
   },
   el: {
+    menu_ajustes: "Ρυθμίσεις", abrir_carpeta: "Άνοιγμα φακέλου των prompts μου", ajustes_carpeta: "Φάκελος δεδομένων…", ajustes_carpeta_titulo: "Φάκελος δεδομένων", ajustes_carpeta_intro: "Εδώ ζουν τα prompts, τα πρότυπα και οι ενότητές σου ως αρχεία JSON. Μπορείς να τα μετακινήσεις σε συγχρονισμένο φάκελο (Syncthing, Dropbox, δίκτυο) για να τα μοιράζεσαι μεταξύ των μηχανημάτων σου.", elegir_carpeta: "Επιλογή φακέλου…", carpeta_por_defecto: "Χρήση προεπιλεγμένου φακέλου", mover_datos: "Μετακίνηση των {n} στοιχείων μου στον νέο φάκελο", mover_datos_vacio: "Δεν υπάρχουν στοιχεία για μετακίνηση", carpeta_cambiada: "Ο φάκελος δεδομένων άλλαξε", contador: "{caracteres} χαρακτήρες · {palabras} λέξεις", 
     menu_archivo: "Αρχείο", menu_editar: "Επεξεργασία", menu_ver: "Προβολή",
     menu_plantillas: "Πρότυπα", menu_ayuda: "Βοήθεια", menu_idioma: "Γλώσσα",
     nuevo_prompt: "Νέο prompt", nueva_plantilla: "Νέο πρότυπο",
@@ -391,6 +397,7 @@ const TRADUCCIONES = {
     def_formato: "Μορφή εξόδου", def_criterio: "Κριτήριο ολοκλήρωσης",
   },
   no: {
+    menu_ajustes: "Innstillinger", abrir_carpeta: "Åpne mappen med promptene mine", ajustes_carpeta: "Datamappe…", ajustes_carpeta_titulo: "Datamappe", ajustes_carpeta_intro: "Her bor promptene, malene og seksjonene dine som JSON-filer. Du kan flytte dem til en synkronisert mappe (Syncthing, Dropbox, nettverk) for å dele dem mellom maskinene dine.", elegir_carpeta: "Velg mappe…", carpeta_por_defecto: "Bruk standardmappen", mover_datos: "Flytt mine {n} elementer til den nye mappen", mover_datos_vacio: "Ingen elementer å flytte", carpeta_cambiada: "Datamappen er endret", contador: "{caracteres} tegn · {palabras} ord", 
     menu_archivo: "Fil", menu_editar: "Rediger", menu_ver: "Vis",
     menu_plantillas: "Maler", menu_ayuda: "Hjelp", menu_idioma: "Språk",
     nuevo_prompt: "Ny prompt", nueva_plantilla: "Ny mal",
