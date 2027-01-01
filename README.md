@@ -23,7 +23,8 @@ It is a [dsco.es](https://dsco.es) project. Website and documentation:
 
 **[Download for Windows](https://github.com/anteranova/PromptCenter/releases/latest)**
 · [Screenshots](#why-it-exists) · [How to use it](#how-to-use-it) ·
-[Where the data lives](#where-the-data-lives)
+[Where the data lives](#where-the-data-lives) ·
+[Changelog](CHANGELOG.md)
 
 ![PromptCenter: a prompt built by sections](docs/screenshot-prompts.png)
 
