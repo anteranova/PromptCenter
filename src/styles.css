@@ -391,3 +391,6 @@ mark {
   gap: 8px;
 }
 .papelera.encima { border-color: var(--peligro); color: var(--peligro); background: rgba(216, 84, 84, 0.12); }
+
+.contador { text-align: right; font-size: 11px; color: var(--texto-suave); padding: 2px 4px 0; }
+.ruta-actual { font-family: Consolas, monospace; font-size: 12px; word-break: break-all; opacity: .85; }
