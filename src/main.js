@@ -952,14 +952,12 @@ async function comprobarActualizacion() {
     const esNueva = b.some((n, i) => n > (a[i] || 0) && b.slice(0, i).every((m, j) => m === (a[j] || 0)));
     if (!esNueva || !datos.html_url) return;
     const derecha = $("#estado-derecha");
-    const enlace = document.createElement("a");
-    enlace.href = "#";
-    enlace.textContent = t("nueva_version", { version: ultima });
-    enlace.onclick = (e) => {
-      e.preventDefault();
-      invoke("abrir_enlace", { url: datos.html_url });
-    };
-    derecha.replaceChildren(enlace);
+    const boton = document.createElement("button");
+    boton.type = "button";
+    boton.className = "boton-actualizacion";
+    boton.textContent = t("nueva_version", { version: ultima });
+    boton.onclick = () => invoke("abrir_enlace", { url: datos.html_url });
+    derecha.replaceChildren(boton);
   } catch {
     // Sin conexión: nada que avisar.
   }
