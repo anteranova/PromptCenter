@@ -1,6 +1,6 @@
 [package]
 name = "promptcenter"
-version = "0.2.0"
+version = "0.2.1"
 description = "Organizador de prompts por secciones, plantillas y biblioteca de secciones reutilizables"
 authors = ["David Sánchez Coloma"]
 edition = "2021"

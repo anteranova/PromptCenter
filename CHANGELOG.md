@@ -2,7 +2,7 @@
 
 All notable changes to PromptCenter are documented here.
 
-## Unreleased
+## 0.2.1 — 2027-01-01
 
 - On startup, if there is internet, PromptCenter checks GitHub for a newer release and shows a quiet download link in the status bar. No data is sent; without a connection it simply stays silent.
 
