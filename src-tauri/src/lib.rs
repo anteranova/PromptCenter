@@ -478,8 +478,11 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
         }
         for (ruta_origen, ruta_destino) in &plan {
             if let Err(e) = fs::copy(ruta_origen, ruta_destino) {
-                // Deshacer las copias ya hechas: la carpeta vigente
-                // sigue siendo la de origen, con todo intacto.
+                // Deshacer las copias ya hechas, incluida la parcial
+                // de este fichero (disco lleno a mitad de copia): la
+                // carpeta vigente sigue siendo la de origen, intacta,
+                // y un reintento no choca con restos en destino.
+                let _ = fs::remove_file(ruta_destino);
                 for (_, copia) in &copiados {
                     let _ = fs::remove_file(copia);
                 }
