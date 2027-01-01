@@ -419,10 +419,12 @@ async fn elegir_carpeta(app: AppHandle) -> Option<String> {
         .map(|ruta| ruta.to_string())
 }
 
-/// Cambia la carpeta de datos. Si `mover` es true, copia antes los
-/// JSON existentes a la carpeta nueva (sin sobrescribir) y borra los
-/// originales solo tras copiarlos bien. Ruta vacía = volver a la
-/// carpeta por defecto.
+/// Cambia la carpeta de datos. Si `mover` es true, mueve los JSON
+/// existentes a la carpeta nueva en dos fases: primero se copia todo
+/// (si algo falla o un fichero ya existe en destino, no se toca nada y
+/// la carpeta sigue siendo la de origen) y solo tras guardar el ajuste
+/// se borran los originales. Ruta vacía = volver a la carpeta por
+/// defecto.
 #[tauri::command]
 fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<InfoAjustes, String> {
     let origen = base_datos(&app)?;
@@ -436,7 +438,11 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
     }
     fs::create_dir_all(&destino)
         .map_err(|e| format!("No se pudo crear la carpeta {}: {e}", destino.display()))?;
+    let mut copiados: Vec<(PathBuf, PathBuf)> = Vec::new();
     if mover {
+        // Plan completo antes de copiar: cualquier conflicto aborta
+        // sin haber movido ni borrado nada.
+        let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
         for nombre in ["prompts", "plantillas", "secciones"] {
             let dir_origen = origen.join(nombre);
             let dir_destino = destino.join(nombre);
@@ -449,13 +455,25 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
                     }
                     let ruta_destino = dir_destino.join(entrada.file_name());
                     if ruta_destino.exists() {
-                        continue;
+                        return Err(format!(
+                            "Ya existe {} en la carpeta nueva; no se ha movido nada",
+                            ruta_destino.display()
+                        ));
                     }
-                    fs::copy(&ruta_origen, &ruta_destino)
-                        .map_err(|e| format!("No se pudo mover {}: {e}", ruta_origen.display()))?;
-                    fs::remove_file(&ruta_origen).map_err(|e| e.to_string())?;
+                    plan.push((ruta_origen, ruta_destino));
                 }
             }
+        }
+        for (ruta_origen, ruta_destino) in &plan {
+            if let Err(e) = fs::copy(ruta_origen, ruta_destino) {
+                // Deshacer las copias ya hechas: la carpeta vigente
+                // sigue siendo la de origen, con todo intacto.
+                for (_, copia) in &copiados {
+                    let _ = fs::remove_file(copia);
+                }
+                return Err(format!("No se pudo mover {}: {e}", ruta_origen.display()));
+            }
+            copiados.push((ruta_origen.clone(), ruta_destino.clone()));
         }
     }
     let mut ajustes = leer_ajustes(&app);
@@ -464,7 +482,17 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
     } else {
         Some(destino.display().to_string())
     };
-    guardar_ajustes(&app, &ajustes)?;
+    if let Err(e) = guardar_ajustes(&app, &ajustes) {
+        for (_, copia) in &copiados {
+            let _ = fs::remove_file(copia);
+        }
+        return Err(e);
+    }
+    // El ajuste ya apunta a destino; borrar los originales es lo
+    // último y un fallo aquí solo deja duplicados en la carpeta vieja.
+    for (ruta_origen, _) in &copiados {
+        let _ = fs::remove_file(ruta_origen);
+    }
     obtener_ajustes(app)
 }
 

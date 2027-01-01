@@ -771,6 +771,10 @@ async function ajustesCarpeta() {
   }, async () => {
     if (rutaElegida === null) return;
     try {
+      // Vaciar el autoguardado pendiente en la carpeta de origen
+      // antes de cambiar, para que no escriba después en la nueva.
+      clearTimeout(temporizadorGuardado);
+      await guardarAbierto();
       const mover = $("#modal-mover-datos").checked;
       await invoke("cambiar_carpeta_datos", { ruta: rutaElegida, mover });
       abierto = null;
