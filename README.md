@@ -20,6 +20,10 @@ from a template instead of a blank page.
 
 It is a [dsco.es](https://dsco.es) project.
 
+![PromptCenter: a prompt built by sections](docs/screenshot-prompts.png)
+
+![PromptCenter: a template with empty, library and fixed slots](docs/screenshot-templates.png)
+
 ## How to use it
 
 The window has three areas: a classic menu bar at the top, a list on
