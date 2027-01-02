@@ -1,0 +1,9 @@
+[package]
+name = "promptcenter-logica"
+version = "0.2.1"
+edition = "2021"
+description = "Lógica pura de PromptCenter, sin Tauri: ajustes, mover la carpeta de datos y utilidades"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

@@ -10,7 +10,35 @@ permissions:
   contents: write
 
 jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Instalar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Instalar Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: crates/logica
+
+      # La lógica pura vive en crates/logica, sin Tauri, para que
+      # estos tests corran en Linux sin librerías gráficas.
+      - name: Tests de Rust (lógica pura)
+        run: cargo test --manifest-path crates/logica/Cargo.toml
+
+      - name: Tests de JavaScript
+        run: node --test tests/logica.test.js
+
   build:
+    needs: tests
     runs-on: windows-latest
     steps:
       - name: Descargar el código

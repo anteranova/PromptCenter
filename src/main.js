@@ -62,12 +62,8 @@ function pintarLista() {
   ul.innerHTML = "";
   for (const item of lista) {
     const tags = item.tags || [];
-    const coincideNombre = !filtro || item.nombre.toLowerCase().includes(filtro);
-    const tagCoincidente = filtro
-      ? tags.find((tag) => tag.toLowerCase().includes(filtro))
-      : null;
-    const coincideContenido = !!filtro && (item.buscable || "").includes(filtro);
-    if (filtro && !coincideNombre && !tagCoincidente && !coincideContenido) continue;
+    const { coincide, tagCoincidente } = coincideItem(item, filtro);
+    if (!coincide) continue;
     const li = document.createElement("li");
     if (abierto && abierto.tipo === vista && abierto.datos.id === item.id) li.className = "activo";
     const nombre = document.createElement("span");
@@ -276,9 +272,7 @@ function tarjetaBase(indice, alMover) {
 }
 
 function contadorTexto(texto) {
-  const caracteres = texto.length;
-  const palabras = texto.trim() ? texto.trim().split(/\s+/).length : 0;
-  return t("contador", { caracteres, palabras });
+  return t("contador", contarTexto(texto));
 }
 
 function anadirContador(cuerpo, area) {
@@ -947,10 +941,7 @@ async function comprobarActualizacion() {
     if (!respuesta.ok) return;
     const datos = await respuesta.json();
     const ultima = String(datos.tag_name || "").replace(/^v/, "");
-    const partes = (v) => v.split(".").map((n) => parseInt(n, 10) || 0);
-    const [a, b] = [partes(actual), partes(ultima)];
-    const esNueva = b.some((n, i) => n > (a[i] || 0) && b.slice(0, i).every((m, j) => m === (a[j] || 0)));
-    if (!esNueva || !datos.html_url) return;
+    if (!esVersionNueva(actual, ultima) || !datos.html_url) return;
     const derecha = $("#estado-derecha");
     const boton = document.createElement("button");
     boton.type = "button";

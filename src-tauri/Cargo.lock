@@ -2108,13 +2108,22 @@ dependencies = [
 
 [[package]]
 name = "promptcenter"
-version = "0.1.0"
+version = "0.2.1"
 dependencies = [
+ "promptcenter-logica",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
+]
+
+[[package]]
+name = "promptcenter-logica"
+version = "0.2.1"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

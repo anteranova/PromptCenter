@@ -4,6 +4,10 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
+use promptcenter_logica::{
+    carpeta_efectiva, carpetas_anidadas, copiar_plan, deshacer_copias, id_seguro,
+    parsear_ajustes, plan_mover, texto_buscable, Ajustes,
+};
 use tauri_plugin_dialog::DialogExt;
 
 // ---------- Modelo de datos ----------
@@ -67,12 +71,6 @@ pub struct Resumen {
 
 // ---------- Almacenamiento en archivos JSON ----------
 
-#[derive(Serialize, Deserialize, Default)]
-struct Ajustes {
-    #[serde(default)]
-    carpeta_datos: Option<String>,
-}
-
 fn carpeta_ajustes(app: &AppHandle) -> Result<PathBuf, String> {
     app.path()
         .app_data_dir()
@@ -83,7 +81,7 @@ fn leer_ajustes(app: &AppHandle) -> Ajustes {
     carpeta_ajustes(app)
         .ok()
         .and_then(|base| fs::read_to_string(base.join("ajustes.json")).ok())
-        .and_then(|texto| serde_json::from_str(&texto).ok())
+        .map(|texto| parsear_ajustes(&texto))
         .unwrap_or_default()
 }
 
@@ -102,10 +100,7 @@ fn guardar_ajustes(app: &AppHandle, ajustes: &Ajustes) -> Result<(), String> {
 /// Carpeta donde viven prompts/plantillas/secciones: la elegida en
 /// Ajustes o, por defecto, la de datos de la aplicación.
 fn base_datos(app: &AppHandle) -> Result<PathBuf, String> {
-    match leer_ajustes(app).carpeta_datos {
-        Some(ruta) if !ruta.trim().is_empty() => Ok(PathBuf::from(ruta)),
-        _ => carpeta_ajustes(app),
-    }
+    Ok(carpeta_efectiva(&leer_ajustes(app), &carpeta_ajustes(app)?))
 }
 
 fn carpeta(app: &AppHandle, nombre: &str) -> Result<PathBuf, String> {
@@ -128,17 +123,6 @@ static CONTADOR: AtomicU64 = AtomicU64::new(0);
 fn nuevo_id() -> String {
     let n = CONTADOR.fetch_add(1, Ordering::SeqCst);
     format!("{}-{n}", ahora())
-}
-
-fn id_seguro(id: &str) -> Result<(), String> {
-    if id.is_empty()
-        || !id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
-    {
-        return Err("Identificador no válido".to_string());
-    }
-    Ok(())
 }
 
 fn leer<T: for<'de> Deserialize<'de>>(app: &AppHandle, carpeta_nombre: &str, id: &str) -> Result<T, String> {
@@ -201,13 +185,11 @@ fn listar_prompts(app: AppHandle) -> Result<Vec<Resumen>, String> {
         nombre: p.nombre.clone(),
         modificado: p.modificado.clone(),
         tags: p.tags.clone(),
-        buscable: p
-            .secciones
-            .iter()
-            .map(|s| format!("{} {}", s.titulo, s.contenido))
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase(),
+        buscable: texto_buscable(
+            p.secciones
+                .iter()
+                .map(|s| format!("{} {}", s.titulo, s.contenido)),
+        ),
     })
 }
 
@@ -240,17 +222,11 @@ fn listar_plantillas(app: AppHandle) -> Result<Vec<Resumen>, String> {
         nombre: p.nombre.clone(),
         modificado: p.modificado.clone(),
         tags: Vec::new(),
-        buscable: p
-            .huecos
-            .iter()
-            .map(|h| match h {
-                HuecoSeccion::Vacio { titulo } => titulo.clone(),
-                HuecoSeccion::Fijo { titulo, contenido } => format!("{titulo} {contenido}"),
-                HuecoSeccion::Biblioteca { .. } => String::new(),
-            })
-            .collect::<Vec<_>>()
-            .join(" ")
-            .to_lowercase(),
+        buscable: texto_buscable(p.huecos.iter().map(|h| match h {
+            HuecoSeccion::Vacio { titulo } => titulo.clone(),
+            HuecoSeccion::Fijo { titulo, contenido } => format!("{titulo} {contenido}"),
+            HuecoSeccion::Biblioteca { .. } => String::new(),
+        })),
     })
 }
 
@@ -320,7 +296,7 @@ fn listar_secciones(app: AppHandle) -> Result<Vec<Resumen>, String> {
         nombre: s.nombre.clone(),
         modificado: s.modificado.clone(),
         tags: Vec::new(),
-        buscable: format!("{} {}", s.titulo, s.contenido).to_lowercase(),
+        buscable: texto_buscable([format!("{} {}", s.titulo, s.contenido)]),
     })
 }
 
@@ -459,9 +435,7 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
     if destino == origen {
         return obtener_ajustes(app);
     }
-    // Ni la carpeta nueva dentro de la actual ni al revés: al mover,
-    // los originales que se borran al final podrían ser las copias.
-    if destino.starts_with(&origen) || origen.starts_with(&destino) {
+    if carpetas_anidadas(&origen, &destino) {
         return Err(
             "La carpeta nueva no puede estar dentro de la actual ni contenerla".to_string(),
         );
@@ -470,58 +444,10 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
         .map_err(|e| format!("No se pudo crear la carpeta {}: {e}", destino.display()))?;
     let mut copiados: Vec<(PathBuf, PathBuf)> = Vec::new();
     if mover {
-        // Plan completo antes de copiar: cualquier conflicto aborta
-        // sin haber movido ni borrado nada.
-        let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
-        for nombre in ["prompts", "plantillas", "secciones"] {
-            let dir_origen = origen.join(nombre);
-            let dir_destino = destino.join(nombre);
-            fs::create_dir_all(&dir_destino).map_err(|e| e.to_string())?;
-            if let Ok(entradas) = fs::read_dir(&dir_origen) {
-                for entrada in entradas.flatten() {
-                    let ruta_origen = entrada.path();
-                    if ruta_origen.extension().and_then(|x| x.to_str()) != Some("json") {
-                        continue;
-                    }
-                    let ruta_destino = dir_destino.join(entrada.file_name());
-                    if ruta_destino.exists() {
-                        return Err(format!(
-                            "Ya existe {} en la carpeta nueva; no se ha movido nada",
-                            ruta_destino.display()
-                        ));
-                    }
-                    plan.push((ruta_origen, ruta_destino));
-                }
-            }
-        }
-        for (ruta_origen, ruta_destino) in &plan {
-            // Copiar y verificar tamaño: fs::copy devuelve los bytes
-            // escritos; si no coinciden con el original, la copia no
-            // es íntegra y se trata como un fallo más.
-            let resultado = fs::copy(ruta_origen, ruta_destino).and_then(|bytes| {
-                let esperado = fs::metadata(ruta_origen)?.len();
-                if bytes == esperado {
-                    Ok(bytes)
-                } else {
-                    Err(std::io::Error::new(
-                        std::io::ErrorKind::UnexpectedEof,
-                        format!("copia incompleta: {bytes} de {esperado} bytes"),
-                    ))
-                }
-            });
-            if let Err(e) = resultado {
-                // Deshacer las copias ya hechas, incluida la parcial
-                // de este fichero (disco lleno a mitad de copia): la
-                // carpeta vigente sigue siendo la de origen, intacta,
-                // y un reintento no choca con restos en destino.
-                let _ = fs::remove_file(ruta_destino);
-                for (_, copia) in &copiados {
-                    let _ = fs::remove_file(copia);
-                }
-                return Err(format!("No se pudo mover {}: {e}", ruta_origen.display()));
-            }
-            copiados.push((ruta_origen.clone(), ruta_destino.clone()));
-        }
+        // Plan completo antes de copiar y copia verificada con
+        // rollback: ver promptcenter-logica.
+        let plan = plan_mover(&origen, &destino)?;
+        copiados = copiar_plan(&plan)?;
     }
     let mut ajustes = leer_ajustes(&app);
     ajustes.carpeta_datos = if destino == carpeta_ajustes(&app)? {
@@ -530,9 +456,7 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
         Some(destino.display().to_string())
     };
     if let Err(e) = guardar_ajustes(&app, &ajustes) {
-        for (_, copia) in &copiados {
-            let _ = fs::remove_file(copia);
-        }
+        deshacer_copias(&copiados);
         return Err(e);
     }
     // El ajuste ya apunta a destino; borrar los originales es lo
