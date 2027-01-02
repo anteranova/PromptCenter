@@ -1,13 +1,15 @@
+use promptcenter_logica::{
+    apartar_corrupto, carpeta_efectiva, carpetas_anidadas, copiar_plan, deshacer_copias,
+    guardar_version_historial, id_seguro, listar_versiones_historial, mover_a_papelera,
+    parsear_ajustes, plan_mover, restaurar_de_papelera, texto_buscable, version_esquema, Ajustes,
+    VERSION_ESQUEMA,
+};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Manager};
-use promptcenter_logica::{
-    carpeta_efectiva, carpetas_anidadas, copiar_plan, deshacer_copias, id_seguro,
-    parsear_ajustes, plan_mover, texto_buscable, Ajustes,
-};
 use tauri_plugin_dialog::DialogExt;
 
 // ---------- Modelo de datos ----------
@@ -18,8 +20,15 @@ pub struct Seccion {
     pub contenido: String,
 }
 
+fn version_uno() -> u32 {
+    1
+}
+
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Prompt {
+    /// Versión del formato JSON; sin campo en ficheros antiguos = 1.
+    #[serde(default = "version_uno")]
+    pub version: u32,
     pub id: String,
     pub nombre: String,
     pub secciones: Vec<Seccion>,
@@ -32,6 +41,8 @@ pub struct Prompt {
 /// y varias plantillas la referencian.
 #[derive(Serialize, Deserialize, Clone)]
 pub struct SeccionBiblioteca {
+    #[serde(default = "version_uno")]
+    pub version: u32,
     pub id: String,
     pub nombre: String,
     pub titulo: String,
@@ -51,6 +62,8 @@ pub enum HuecoSeccion {
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Plantilla {
+    #[serde(default = "version_uno")]
+    pub version: u32,
     pub id: String,
     pub nombre: String,
     pub huecos: Vec<HuecoSeccion>,
@@ -110,12 +123,15 @@ fn carpeta(app: &AppHandle, nombre: &str) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
-fn ahora() -> String {
-    let secs = SystemTime::now()
+fn ahora_secs() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
-        .unwrap_or(0);
-    secs.to_string()
+        .unwrap_or(0)
+}
+
+fn ahora() -> String {
+    ahora_secs().to_string()
 }
 
 static CONTADOR: AtomicU64 = AtomicU64::new(0);
@@ -125,15 +141,24 @@ fn nuevo_id() -> String {
     format!("{}-{n}", ahora())
 }
 
-fn leer<T: for<'de> Deserialize<'de>>(app: &AppHandle, carpeta_nombre: &str, id: &str) -> Result<T, String> {
+fn leer<T: for<'de> Deserialize<'de>>(
+    app: &AppHandle,
+    carpeta_nombre: &str,
+    id: &str,
+) -> Result<T, String> {
     id_seguro(id)?;
     let ruta = carpeta(app, carpeta_nombre)?.join(format!("{id}.json"));
-    let texto = fs::read_to_string(&ruta)
-        .map_err(|_| format!("No se encontró el elemento {id}"))?;
+    let texto =
+        fs::read_to_string(&ruta).map_err(|_| format!("No se encontró el elemento {id}"))?;
     serde_json::from_str(&texto).map_err(|e| format!("Archivo dañado ({id}): {e}"))
 }
 
-fn guardar<T: Serialize>(app: &AppHandle, carpeta_nombre: &str, id: &str, valor: &T) -> Result<(), String> {
+fn guardar<T: Serialize>(
+    app: &AppHandle,
+    carpeta_nombre: &str,
+    id: &str,
+    valor: &T,
+) -> Result<(), String> {
     id_seguro(id)?;
     let ruta = carpeta(app, carpeta_nombre)?.join(format!("{id}.json"));
     let texto = serde_json::to_string_pretty(valor).map_err(|e| e.to_string())?;
@@ -144,42 +169,56 @@ fn guardar<T: Serialize>(app: &AppHandle, carpeta_nombre: &str, id: &str, valor:
     fs::rename(&temporal, &ruta).map_err(|e| format!("No se pudo guardar: {e}"))
 }
 
-fn eliminar(app: &AppHandle, carpeta_nombre: &str, id: &str) -> Result<(), String> {
-    id_seguro(id)?;
-    let ruta = carpeta(app, carpeta_nombre)?.join(format!("{id}.json"));
-    if ruta.exists() {
-        fs::remove_file(&ruta).map_err(|e| format!("No se pudo eliminar: {e}"))?;
-    }
-    Ok(())
+/// Borrar es mover a la papelera: devuelve el token para deshacer.
+fn eliminar(app: &AppHandle, carpeta_nombre: &str, id: &str) -> Result<String, String> {
+    mover_a_papelera(&base_datos(app)?, carpeta_nombre, id, ahora_secs())
 }
 
-fn listar<T, F>(app: &AppHandle, carpeta_nombre: &str, resumen: F) -> Result<Vec<Resumen>, String>
+#[derive(Serialize)]
+pub struct ListaResultado {
+    pub elementos: Vec<Resumen>,
+    /// Ficheros que no parseaban y se apartaron como .corrupto en
+    /// esta pasada, para que la interfaz avise en vez de esconderlos.
+    pub corruptos: usize,
+}
+
+fn listar<T, F>(app: &AppHandle, carpeta_nombre: &str, resumen: F) -> Result<ListaResultado, String>
 where
     T: for<'de> Deserialize<'de>,
     F: Fn(&T) -> Resumen,
 {
     let dir = carpeta(app, carpeta_nombre)?;
     let mut lista = Vec::new();
+    let mut corruptos = 0;
     let entradas = fs::read_dir(&dir).map_err(|e| e.to_string())?;
     for entrada in entradas.flatten() {
         let ruta = entrada.path();
         if ruta.extension().and_then(|e| e.to_str()) != Some("json") {
             continue;
         }
-        if let Ok(texto) = fs::read_to_string(&ruta) {
-            if let Ok(valor) = serde_json::from_str::<T>(&texto) {
-                lista.push(resumen(&valor));
+        let valor = fs::read_to_string(&ruta)
+            .ok()
+            .and_then(|texto| serde_json::from_str::<T>(&texto).ok());
+        match valor {
+            Some(valor) => lista.push(resumen(&valor)),
+            None => {
+                if apartar_corrupto(&ruta).is_some() {
+                    corruptos += 1;
+                }
             }
         }
     }
     lista.sort_by(|a, b| b.modificado.cmp(&a.modificado));
-    Ok(lista)
+    Ok(ListaResultado {
+        elementos: lista,
+        corruptos,
+    })
 }
 
 // ---------- Comandos: prompts ----------
 
 #[tauri::command]
-fn listar_prompts(app: AppHandle) -> Result<Vec<Resumen>, String> {
+fn listar_prompts(app: AppHandle) -> Result<ListaResultado, String> {
     listar::<Prompt, _>(&app, "prompts", |p| Resumen {
         id: p.id.clone(),
         nombre: p.nombre.clone(),
@@ -203,20 +242,28 @@ fn guardar_prompt(app: AppHandle, mut prompt: Prompt) -> Result<Prompt, String> 
     if prompt.id.is_empty() {
         prompt.id = nuevo_id();
     }
+    prompt.version = VERSION_ESQUEMA;
     prompt.modificado = ahora();
     guardar(&app, "prompts", &prompt.id.clone(), &prompt)?;
+    // Historial con freno: la lógica decide si toca copia (intervalo
+    // y cambio real); un fallo aquí no debe romper el guardado.
+    if let Ok(texto) = serde_json::to_string_pretty(&prompt) {
+        if let Ok(base) = base_datos(&app) {
+            let _ = guardar_version_historial(&base, &prompt.id, &texto, ahora_secs());
+        }
+    }
     Ok(prompt)
 }
 
 #[tauri::command]
-fn eliminar_prompt(app: AppHandle, id: String) -> Result<(), String> {
+fn eliminar_prompt(app: AppHandle, id: String) -> Result<String, String> {
     eliminar(&app, "prompts", &id)
 }
 
 // ---------- Comandos: plantillas ----------
 
 #[tauri::command]
-fn listar_plantillas(app: AppHandle) -> Result<Vec<Resumen>, String> {
+fn listar_plantillas(app: AppHandle) -> Result<ListaResultado, String> {
     listar::<Plantilla, _>(&app, "plantillas", |p| Resumen {
         id: p.id.clone(),
         nombre: p.nombre.clone(),
@@ -240,13 +287,14 @@ fn guardar_plantilla(app: AppHandle, mut plantilla: Plantilla) -> Result<Plantil
     if plantilla.id.is_empty() {
         plantilla.id = nuevo_id();
     }
+    plantilla.version = VERSION_ESQUEMA;
     plantilla.modificado = ahora();
     guardar(&app, "plantillas", &plantilla.id.clone(), &plantilla)?;
     Ok(plantilla)
 }
 
 #[tauri::command]
-fn eliminar_plantilla(app: AppHandle, id: String) -> Result<(), String> {
+fn eliminar_plantilla(app: AppHandle, id: String) -> Result<String, String> {
     eliminar(&app, "plantillas", &id)
 }
 
@@ -267,8 +315,11 @@ fn crear_prompt_desde_plantilla(app: AppHandle, id: String) -> Result<Prompt, St
                 contenido: contenido.clone(),
             }),
             HuecoSeccion::Biblioteca { seccion_id } => {
-                let seccion: SeccionBiblioteca = leer(&app, "secciones", seccion_id)
-                    .map_err(|_| "La plantilla referencia una sección de biblioteca que ya no existe".to_string())?;
+                let seccion: SeccionBiblioteca =
+                    leer(&app, "secciones", seccion_id).map_err(|_| {
+                        "La plantilla referencia una sección de biblioteca que ya no existe"
+                            .to_string()
+                    })?;
                 secciones.push(Seccion {
                     titulo: seccion.titulo,
                     contenido: seccion.contenido,
@@ -277,6 +328,7 @@ fn crear_prompt_desde_plantilla(app: AppHandle, id: String) -> Result<Prompt, St
         }
     }
     let prompt = Prompt {
+        version: VERSION_ESQUEMA,
         id: nuevo_id(),
         nombre: plantilla.nombre.clone(),
         secciones,
@@ -290,7 +342,7 @@ fn crear_prompt_desde_plantilla(app: AppHandle, id: String) -> Result<Prompt, St
 // ---------- Comandos: biblioteca de secciones ----------
 
 #[tauri::command]
-fn listar_secciones(app: AppHandle) -> Result<Vec<Resumen>, String> {
+fn listar_secciones(app: AppHandle) -> Result<ListaResultado, String> {
     listar::<SeccionBiblioteca, _>(&app, "secciones", |s| Resumen {
         id: s.id.clone(),
         nombre: s.nombre.clone(),
@@ -306,17 +358,21 @@ fn leer_seccion(app: AppHandle, id: String) -> Result<SeccionBiblioteca, String>
 }
 
 #[tauri::command]
-fn guardar_seccion(app: AppHandle, mut seccion: SeccionBiblioteca) -> Result<SeccionBiblioteca, String> {
+fn guardar_seccion(
+    app: AppHandle,
+    mut seccion: SeccionBiblioteca,
+) -> Result<SeccionBiblioteca, String> {
     if seccion.id.is_empty() {
         seccion.id = nuevo_id();
     }
+    seccion.version = VERSION_ESQUEMA;
     seccion.modificado = ahora();
     guardar(&app, "secciones", &seccion.id.clone(), &seccion)?;
     Ok(seccion)
 }
 
 #[tauri::command]
-fn eliminar_seccion(app: AppHandle, id: String) -> Result<(), String> {
+fn eliminar_seccion(app: AppHandle, id: String) -> Result<String, String> {
     // No borrar una sección que alguna plantilla todavía referencia.
     let dir = carpeta(&app, "plantillas")?;
     if let Ok(entradas) = fs::read_dir(&dir) {
@@ -343,6 +399,122 @@ fn eliminar_seccion(app: AppHandle, id: String) -> Result<(), String> {
     eliminar(&app, "secciones", &id)
 }
 
+// ---------- Papelera, historial, exportar/importar ----------
+
+#[derive(Serialize)]
+pub struct Restaurado {
+    pub carpeta: String,
+    pub id: String,
+}
+
+#[tauri::command]
+fn restaurar_papelera(app: AppHandle, token: String) -> Result<Restaurado, String> {
+    let (carpeta, id) = restaurar_de_papelera(&base_datos(&app)?, &token)?;
+    Ok(Restaurado { carpeta, id })
+}
+
+#[tauri::command]
+fn listar_historial(app: AppHandle, id: String) -> Result<Vec<String>, String> {
+    id_seguro(&id)?;
+    Ok(listar_versiones_historial(&base_datos(&app)?, &id)
+        .into_iter()
+        .map(|f| f.to_string())
+        .collect())
+}
+
+/// Restaura una versión anterior como contenido actual. Antes se
+/// fuerza una copia del estado actual en el historial (con fecha
+/// propia) para que restaurar tampoco sea irreversible.
+#[tauri::command]
+fn restaurar_version(app: AppHandle, id: String, fecha: String) -> Result<Prompt, String> {
+    id_seguro(&id)?;
+    let fecha_num: u64 = fecha.parse().map_err(|_| "Versión no válida".to_string())?;
+    let base = base_datos(&app)?;
+    let ruta = base
+        .join("historial")
+        .join(&id)
+        .join(format!("{fecha_num}.json"));
+    let texto = fs::read_to_string(&ruta).map_err(|_| "Esa versión ya no existe".to_string())?;
+    version_esquema(&texto)?;
+    let mut prompt: Prompt =
+        serde_json::from_str(&texto).map_err(|e| format!("Versión dañada: {e}"))?;
+    if let Ok(actual) = leer::<Prompt>(&app, "prompts", &id) {
+        if let Ok(texto_actual) = serde_json::to_string_pretty(&actual) {
+            let dir = base.join("historial").join(&id);
+            let _ = fs::create_dir_all(&dir);
+            let _ = fs::write(dir.join(format!("{}.json", ahora_secs())), texto_actual);
+        }
+    }
+    prompt.id = id;
+    prompt.version = VERSION_ESQUEMA;
+    prompt.modificado = ahora();
+    guardar(&app, "prompts", &prompt.id.clone(), &prompt)?;
+    Ok(prompt)
+}
+
+/// Exporta el prompt abierto a un JSON elegido por el usuario.
+#[tauri::command]
+async fn exportar_prompt(app: AppHandle, id: String) -> Result<bool, String> {
+    let prompt: Prompt = leer(&app, "prompts", &id)?;
+    let nombre_fichero = format!(
+        "{}.json",
+        prompt
+            .nombre
+            .chars()
+            .map(
+                |c| if c.is_alphanumeric() || c == '-' || c == '_' || c == ' ' {
+                    c
+                } else {
+                    '-'
+                }
+            )
+            .collect::<String>()
+            .trim()
+    );
+    let destino = app
+        .dialog()
+        .file()
+        .set_file_name(&nombre_fichero)
+        .add_filter("JSON", &["json"])
+        .blocking_save_file();
+    let Some(destino) = destino else {
+        return Ok(false);
+    };
+    let ruta = destino
+        .into_path()
+        .map_err(|e| format!("Ruta no válida: {e}"))?;
+    let texto = serde_json::to_string_pretty(&prompt).map_err(|e| e.to_string())?;
+    fs::write(&ruta, texto).map_err(|e| format!("No se pudo exportar: {e}"))?;
+    Ok(true)
+}
+
+/// Importa un prompt desde un JSON: valida formato y versión de
+/// esquema, y entra como prompt nuevo con id nuevo.
+#[tauri::command]
+async fn importar_prompt(app: AppHandle) -> Result<Option<Prompt>, String> {
+    let origen = app
+        .dialog()
+        .file()
+        .add_filter("JSON", &["json"])
+        .blocking_pick_file();
+    let Some(origen) = origen else {
+        return Ok(None);
+    };
+    let ruta = origen
+        .into_path()
+        .map_err(|e| format!("Ruta no válida: {e}"))?;
+    let texto =
+        fs::read_to_string(&ruta).map_err(|e| format!("No se pudo leer el fichero: {e}"))?;
+    version_esquema(&texto)?;
+    let mut prompt: Prompt = serde_json::from_str(&texto)
+        .map_err(|e| format!("El fichero no es un prompt de PromptCenter: {e}"))?;
+    prompt.id = nuevo_id();
+    prompt.version = VERSION_ESQUEMA;
+    prompt.modificado = ahora();
+    guardar(&app, "prompts", &prompt.id.clone(), &prompt)?;
+    Ok(Some(prompt))
+}
+
 // ---------- Ajustes: carpeta de datos ----------
 
 #[derive(Serialize)]
@@ -352,6 +524,8 @@ pub struct InfoAjustes {
     pub elementos: usize,
 }
 
+/// Solo prompts/plantillas/secciones: papelera e historial viajan
+/// al mover la carpeta, pero no cuentan como elementos.
 fn contar_elementos(base: &PathBuf) -> usize {
     ["prompts", "plantillas", "secciones"]
         .iter()
@@ -388,7 +562,9 @@ fn abrir_carpeta_datos(app: AppHandle) -> Result<(), String> {
     let resultado = std::process::Command::new("open").arg(&base).spawn();
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let resultado = std::process::Command::new("xdg-open").arg(&base).spawn();
-    resultado.map(|_| ()).map_err(|e| format!("No se pudo abrir la carpeta: {e}"))
+    resultado
+        .map(|_| ())
+        .map_err(|e| format!("No se pudo abrir la carpeta: {e}"))
 }
 
 /// Abre un enlace externo en el navegador. Solo se aceptan URLs de
@@ -471,6 +647,16 @@ fn cambiar_carpeta_datos(app: AppHandle, ruta: String, mover: bool) -> Result<In
 
 pub fn run() {
     tauri::Builder::default()
+        // Instancia única: la segunda apertura trae al frente la
+        // ventana existente en vez de crear otro proceso escribiendo
+        // en la misma carpeta.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(ventana) = app.get_webview_window("main") {
+                let _ = ventana.unminimize();
+                let _ = ventana.show();
+                let _ = ventana.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             listar_prompts,
@@ -491,6 +677,11 @@ pub fn run() {
             elegir_carpeta,
             cambiar_carpeta_datos,
             abrir_enlace,
+            restaurar_papelera,
+            listar_historial,
+            restaurar_version,
+            exportar_prompt,
+            importar_prompt,
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar PromptCenter");

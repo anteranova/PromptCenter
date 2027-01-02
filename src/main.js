@@ -26,16 +26,27 @@ function fechaLegible(segundos) {
   });
 }
 
+function avisarCorruptos(resultado) {
+  if (resultado && resultado.corruptos > 0) {
+    estado(t("corruptos_aviso", { n: resultado.corruptos }));
+  }
+}
+
 async function cargarBiblioteca() {
-  biblioteca = await invoke("listar_secciones");
+  const resultado = await invoke("listar_secciones");
+  biblioteca = resultado.elementos;
+  avisarCorruptos(resultado);
 }
 
 async function cargarLista() {
-  lista = await invoke(COMANDOS[vista].listar);
+  const resultado = await invoke(COMANDOS[vista].listar);
+  lista = resultado.elementos;
   pintarLista();
+  avisarCorruptos(resultado);
 }
 
-function resaltar(texto, filtro) {
+function resaltar(texto, filtroCrudo) {
+  const filtro = (filtroCrudo || "").toLowerCase();
   const fragmento = document.createDocumentFragment();
   if (!filtro) {
     fragmento.appendChild(document.createTextNode(texto));
@@ -57,7 +68,7 @@ function resaltar(texto, filtro) {
 }
 
 function pintarLista() {
-  const filtro = $("#buscador").value.trim().toLowerCase();
+  const filtro = $("#buscador").value.trim();
   const ul = $("#lista");
   ul.innerHTML = "";
   for (const item of lista) {
@@ -198,6 +209,8 @@ function pintarEditor() {
   $("#btn-borrar").disabled = false;
   $("#btn-plantilla").disabled = !esPrompt;
   $("#btn-copiar").disabled = !(esPrompt || esPlantilla);
+  $("#btn-vista-previa").disabled = !esPrompt;
+  $("#btn-historial").disabled = !esPrompt;
   $("#btn-copiar").title = esPlantilla ? t("crear_y_copiar") : t("copiar_prompt");
 
   const contenedor = $("#secciones");
@@ -403,10 +416,45 @@ function tarjetaHueco(hueco, i) {
 // ---------- Acciones ----------
 
 function textoPrompt(prompt) {
-  return prompt.secciones
-    .filter((s) => s.contenido.trim() !== "")
-    .map((s) => `## ${s.titulo}\n\n${s.contenido.trim()}`)
-    .join("\n\n");
+  return montarPrompt(prompt.secciones);
+}
+
+// Copia el texto; si tiene variables {{nombre}} pide antes sus
+// valores en un modal y cancelar no copia nada.
+async function copiarTexto(texto, mensajeOk) {
+  const variables = extraerVariables(texto);
+  if (!variables.length) {
+    await navigator.clipboard.writeText(texto);
+    estado(mensajeOk);
+    return;
+  }
+  const valores = {};
+  mostrarModal(t("variables_titulo"), (cuerpo) => {
+    const intro = document.createElement("p");
+    intro.textContent = t("variables_intro");
+    cuerpo.appendChild(intro);
+    variables.forEach((variable, i) => {
+      const fila = document.createElement("div");
+      fila.className = "variable-fila";
+      const etiqueta = document.createElement("label");
+      etiqueta.textContent = `{{${variable}}}`;
+      const input = document.createElement("input");
+      input.type = "text";
+      input.id = `modal-variable-${i}`;
+      fila.append(etiqueta, input);
+      cuerpo.appendChild(fila);
+    });
+    setTimeout(() => {
+      const primero = $("#modal-variable-0");
+      if (primero) primero.focus();
+    }, 0);
+  }, async () => {
+    variables.forEach((variable, i) => {
+      valores[variable] = $(`#modal-variable-${i}`).value;
+    });
+    await navigator.clipboard.writeText(sustituirVariables(texto, valores));
+    estado(mensajeOk);
+  });
 }
 
 async function copiarAbierto() {
@@ -416,8 +464,104 @@ async function copiarAbierto() {
     return;
   }
   if (abierto.tipo !== "prompts") return;
-  await navigator.clipboard.writeText(textoPrompt(abierto.datos));
-  estado(t("copiado"));
+  await copiarTexto(textoPrompt(abierto.datos), t("copiado"));
+}
+
+function vistaPrevia() {
+  if (!abierto || abierto.tipo !== "prompts") {
+    estado(t("abre_prompt"));
+    return;
+  }
+  const texto = textoPrompt(abierto.datos);
+  mostrarModal(t("vista_previa_titulo"), (cuerpo) => {
+    const pre = document.createElement("pre");
+    pre.className = "vista-previa";
+    // Exactamente lo que se copiaría, con las variables marcadas.
+    let desde = 0;
+    for (const m of texto.matchAll(/\{\{\s*[^{}]+?\s*\}\}/g)) {
+      pre.appendChild(document.createTextNode(texto.slice(desde, m.index)));
+      const marca = document.createElement("mark");
+      marca.textContent = m[0];
+      pre.appendChild(marca);
+      desde = m.index + m[0].length;
+    }
+    pre.appendChild(document.createTextNode(texto.slice(desde)));
+    cuerpo.appendChild(pre);
+  }, async () => {});
+}
+
+async function exportarAbierto() {
+  if (!abierto || abierto.tipo !== "prompts") {
+    estado(t("abre_prompt"));
+    return;
+  }
+  try {
+    await guardarAbierto();
+    if (await invoke("exportar_prompt", { id: abierto.datos.id })) {
+      estado(t("exportado"));
+    }
+  } catch (e) {
+    estado(String(e));
+  }
+}
+
+async function importarPrompt() {
+  try {
+    const prompt = await invoke("importar_prompt");
+    if (!prompt) return;
+    vista = "prompts";
+    actualizarPestanas();
+    abierto = { tipo: "prompts", datos: prompt };
+    await cargarLista();
+    pintarEditor();
+    estado(t("importado"));
+  } catch (e) {
+    estado(String(e));
+  }
+}
+
+async function historialAbierto() {
+  if (!abierto || abierto.tipo !== "prompts") {
+    estado(t("abre_prompt"));
+    return;
+  }
+  const id = abierto.datos.id;
+  const versiones = await invoke("listar_historial", { id });
+  mostrarModal(t("historial_titulo"), (cuerpo) => {
+    if (!versiones.length) {
+      const p = document.createElement("p");
+      p.textContent = t("historial_vacio");
+      cuerpo.appendChild(p);
+      return;
+    }
+    const listaVersiones = document.createElement("div");
+    listaVersiones.className = "historial-lista";
+    for (const fecha of versiones) {
+      const fila = document.createElement("div");
+      fila.className = "historial-fila";
+      const cuando = document.createElement("span");
+      cuando.textContent = fechaLegible(fecha);
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.textContent = t("restaurar");
+      boton.onclick = async () => {
+        $("#modal-fondo").hidden = true;
+        try {
+          clearTimeout(temporizadorGuardado);
+          const restaurado = await invoke("restaurar_version", { id, fecha });
+          abierto = { tipo: "prompts", datos: restaurado };
+          await cargarLista();
+          pintarEditor();
+          estado(t("version_restaurada"));
+        } catch (e) {
+          estado(String(e));
+        }
+      };
+      fila.append(cuando, boton);
+      listaVersiones.appendChild(fila);
+    }
+    cuerpo.appendChild(listaVersiones);
+  }, async () => {});
 }
 
 async function crearDesdePlantilla(copiarDespues) {
@@ -433,8 +577,7 @@ async function crearDesdePlantilla(copiarDespues) {
   await cargarLista();
   pintarEditor();
   if (copiarDespues) {
-    await navigator.clipboard.writeText(textoPrompt(prompt));
-    estado(t("creado_y_copiado"));
+    await copiarTexto(textoPrompt(prompt), t("creado_y_copiado"));
   } else {
     estado(t("creado_desde_plantilla"));
   }
@@ -548,16 +691,49 @@ async function eliminarAbierto() {
     cuerpo.appendChild(p);
   }, async () => {
     try {
-      await invoke(COMANDOS[abierto.tipo].eliminar, { id: abierto.datos.id });
-      if (abierto.tipo === "secciones") await cargarBiblioteca();
+      clearTimeout(temporizadorGuardado);
+      const tipo = abierto.tipo;
+      const token = await invoke(COMANDOS[tipo].eliminar, { id: abierto.datos.id });
+      if (tipo === "secciones") await cargarBiblioteca();
       abierto = null;
       pintarEditor();
       await cargarLista();
-      estado(t("eliminado"));
+      estado(t("eliminado_papelera"));
+      if (token) ofrecerDeshacer(token, tipo);
     } catch (e) {
       estado(String(e));
     }
   });
+}
+
+let temporizadorDeshacer = null;
+
+// Botón Deshacer en la barra de estado durante unos segundos; si no
+// se pulsa, el elemento queda en la papelera recuperable a mano.
+function ofrecerDeshacer(token, tipo) {
+  const hueco = $("#estado-accion");
+  hueco.innerHTML = "";
+  const boton = document.createElement("button");
+  boton.type = "button";
+  boton.textContent = t("deshacer");
+  boton.onclick = async () => {
+    clearTimeout(temporizadorDeshacer);
+    hueco.innerHTML = "";
+    try {
+      const restaurado = await invoke("restaurar_papelera", { token });
+      vista = tipo;
+      actualizarPestanas();
+      if (tipo === "secciones") await cargarBiblioteca();
+      await cargarLista();
+      await abrir(tipo, restaurado.id);
+      estado(t("restaurado"));
+    } catch (e) {
+      estado(String(e));
+    }
+  };
+  hueco.appendChild(boton);
+  clearTimeout(temporizadorDeshacer);
+  temporizadorDeshacer = setTimeout(() => { hueco.innerHTML = ""; }, 10000);
 }
 
 function acercaDe() {
@@ -821,6 +997,8 @@ $("#btn-anadir-biblioteca").onclick = anadirDesdeBiblioteca;
 $("#btn-etiquetas").onclick = editarEtiquetas;
 $("#btn-duplicar").onclick = duplicarAbierto;
 $("#btn-borrar").onclick = eliminarAbierto;
+$("#btn-vista-previa").onclick = vistaPrevia;
+$("#btn-historial").onclick = historialAbierto;
 
 document.querySelectorAll(".menu-item").forEach((item) => {
   item.addEventListener("click", (e) => {
@@ -859,6 +1037,10 @@ const ACCIONES = {
   "crear-desde-plantilla": () => crearDesdePlantilla(false),
   "acerca": acercaDe,
   "abrir-carpeta": abrirCarpetaDatos,
+  "exportar": exportarAbierto,
+  "importar": importarPrompt,
+  "vista-previa": vistaPrevia,
+  "historial": historialAbierto,
   "ajustes-carpeta": ajustesCarpeta,
 };
 
@@ -902,6 +1084,10 @@ function aplicarIdioma() {
   $("#btn-borrar").setAttribute("aria-label", t("borrar"));
   $("#btn-plantilla").title = t("usar_como_plantilla_corto");
   $("#btn-plantilla").setAttribute("aria-label", t("usar_como_plantilla_corto"));
+  $("#btn-vista-previa").title = t("vista_previa");
+  $("#btn-vista-previa").setAttribute("aria-label", t("vista_previa"));
+  $("#btn-historial").title = t("historial");
+  $("#btn-historial").setAttribute("aria-label", t("historial"));
   $("#btn-copiar").title = abierto && abierto.tipo === "plantillas" ? t("crear_y_copiar") : t("copiar_prompt");
   $("#btn-copiar").setAttribute("aria-label", t("copiar_prompt"));
   document.querySelectorAll("#menu-idiomas button").forEach((b) => {

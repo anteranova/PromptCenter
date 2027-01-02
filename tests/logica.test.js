@@ -1,7 +1,7 @@
 // Tests de la lógica pura de la interfaz: node --test tests/
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { esVersionNueva, contarTexto, coincideItem } = require("../src/logica.js");
+const { esVersionNueva, contarTexto, coincideItem, normalizarTexto, montarPrompt, extraerVariables, sustituirVariables } = require("../src/logica.js");
 
 test("versión nueva: mayor, igual y menor", () => {
   assert.equal(esVersionNueva("0.2.1", "0.2.2"), true);
@@ -70,4 +70,41 @@ test("coincideItem: sin coincidencia no pasa", () => {
 test("coincideItem: elemento sin tags ni buscable no rompe", () => {
   assert.equal(coincideItem({ nombre: "X" }, "x").coincide, true);
   assert.equal(coincideItem({ nombre: "X" }, "y").coincide, false);
+});
+
+test("normalizarTexto: acentos fuera, ñ se conserva", () => {
+  assert.equal(normalizarTexto("Configuración"), "configuracion");
+  assert.equal(normalizarTexto("NIÑO"), "niño");
+  assert.equal(normalizarTexto("Ρύθμιση"), "ρυθμιση");
+});
+
+test("coincideItem: buscar sin acentos encuentra con acentos", () => {
+  const conAcentos = { nombre: "Configuración inicial", tags: ["Revisión"], buscable: "guia de instalacion" };
+  assert.equal(coincideItem(conAcentos, "configuracion").coincide, true);
+  assert.equal(coincideItem(conAcentos, "revision").tagCoincidente, "Revisión");
+  assert.equal(coincideItem(conAcentos, "instalación").coincide, true);
+  assert.equal(coincideItem({ nombre: "Niño" }, "nino").coincide, false);
+});
+
+test("montarPrompt: cabeceras y secciones vacías fuera", () => {
+  const texto = montarPrompt([
+    { titulo: "Contexto", contenido: " Hola " },
+    { titulo: "Vacía", contenido: "   " },
+    { titulo: "Tarea", contenido: "Haz esto" },
+  ]);
+  assert.equal(texto, "## Contexto\n\nHola\n\n## Tarea\n\nHaz esto");
+});
+
+test("extraerVariables: únicas, en orden, con espacios", () => {
+  assert.deepEqual(extraerVariables("Hola {{nombre}}, {{ nombre }} y {{ciudad}}"), ["nombre", "ciudad"]);
+  assert.deepEqual(extraerVariables("sin variables"), []);
+  assert.deepEqual(extraerVariables("{{}} {{ }}"), []);
+});
+
+test("sustituirVariables: sustituye y respeta las sin valor", () => {
+  assert.equal(
+    sustituirVariables("Hola {{nombre}} de {{ciudad}}", { nombre: "Ana" }),
+    "Hola Ana de {{ciudad}}"
+  );
+  assert.equal(sustituirVariables("{{a}}{{a}}", { a: "x" }), "xx");
 });

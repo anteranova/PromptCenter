@@ -405,3 +405,31 @@ mark {
   cursor: pointer;
 }
 .boton-actualizacion:hover { background: var(--acento-claro); }
+
+/* Vista previa, variables, historial y deshacer */
+.vista-previa {
+  white-space: pre-wrap;
+  word-break: break-word;
+  background: var(--fondo-lateral);
+  border: 1px solid var(--borde);
+  border-radius: 6px;
+  padding: 12px;
+  max-height: 55vh;
+  overflow: auto;
+  font: inherit;
+}
+.vista-previa mark { background: var(--acento); color: #fff; border-radius: 3px; padding: 0 2px; }
+.variable-fila { display: flex; align-items: center; gap: 10px; margin: 8px 0; }
+.variable-fila label { min-width: 130px; font-family: monospace; }
+.variable-fila input { flex: 1; }
+.historial-lista { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
+.historial-fila { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#estado-accion button {
+  background: var(--acento);
+  color: #fff;
+  border: none;
+  border-radius: 4px;
+  padding: 2px 10px;
+  font: inherit;
+  cursor: pointer;
+}

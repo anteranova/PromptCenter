@@ -19,23 +19,69 @@ function contarTexto(texto) {
   };
 }
 
+// Minúsculas y sin acentos: «configuracion» encuentra
+// «configuración». La ñ se conserva (es otra letra).
+function normalizarTexto(texto) {
+  return String(texto)
+    .toLowerCase()
+    .replace(/ñ/g, "\u0001")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\u0001/g, "ñ");
+}
+
 // ¿Pasa el elemento el filtro del buscador? Coincide por nombre, por
-// etiqueta o por contenido (buscable viene en minúsculas del backend;
-// el filtro también). Devuelve además la etiqueta coincidente, que
-// la lista usa para resaltarla aunque quedaría oculta tras el +X.
-function coincideItem(item, filtro) {
+// etiqueta o por contenido, sin importar mayúsculas ni acentos.
+// Devuelve además la etiqueta coincidente, que la lista usa para
+// resaltarla aunque quedaría oculta tras el +X.
+function coincideItem(item, filtroCrudo) {
+  const filtro = normalizarTexto(filtroCrudo || "");
   const tags = item.tags || [];
   const tagCoincidente = filtro
-    ? tags.find((tag) => tag.toLowerCase().includes(filtro)) || null
+    ? tags.find((tag) => normalizarTexto(tag).includes(filtro)) || null
     : null;
   const coincide =
     !filtro ||
-    item.nombre.toLowerCase().includes(filtro) ||
+    normalizarTexto(item.nombre).includes(filtro) ||
     !!tagCoincidente ||
-    (item.buscable || "").includes(filtro);
+    normalizarTexto(item.buscable || "").includes(filtro);
   return { coincide, tagCoincidente };
 }
 
+// El prompt montado tal como se copia: una cabecera por sección con
+// contenido, saltando las vacías.
+function montarPrompt(secciones) {
+  return secciones
+    .filter((s) => s.contenido.trim() !== "")
+    .map((s) => `## ${s.titulo}\n\n${s.contenido.trim()}`)
+    .join("\n\n");
+}
+
+// Variables {{nombre}} de un texto, únicas y en orden de aparición.
+function extraerVariables(texto) {
+  const vistas = new Set();
+  const variables = [];
+  for (const coincidencia of String(texto).matchAll(/\{\{\s*([^{}]+?)\s*\}\}/g)) {
+    const nombre = coincidencia[1].trim();
+    if (nombre && !vistas.has(nombre)) {
+      vistas.add(nombre);
+      variables.push(nombre);
+    }
+  }
+  return variables;
+}
+
+// Sustituye {{nombre}} por los valores dados; las variables sin
+// valor quedan tal cual.
+function sustituirVariables(texto, valores) {
+  return String(texto).replace(/\{\{\s*([^{}]+?)\s*\}\}/g, (todo, nombre) => {
+    const clave = nombre.trim();
+    return Object.prototype.hasOwnProperty.call(valores, clave)
+      ? valores[clave]
+      : todo;
+  });
+}
+
 if (typeof module !== "undefined" && module.exports) {
-  module.exports = { esVersionNueva, contarTexto, coincideItem };
+  module.exports = { esVersionNueva, contarTexto, coincideItem, normalizarTexto, montarPrompt, extraerVariables, sustituirVariables };
 }

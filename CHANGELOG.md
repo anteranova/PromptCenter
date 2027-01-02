@@ -4,6 +4,15 @@ All notable changes to PromptCenter are documented here.
 
 ## Unreleased
 
+- Deleting a prompt, template or section moves it to a `papelera` trash folder inside your data folder, with an Undo button in the status bar for a few seconds. The trash (and version history) travel along when you move the data folder.
+- Data files now carry a schema `version`; old files without it are read as version 1 and migrated on save.
+- Single instance: opening PromptCenter again brings the existing window to front instead of starting a second process.
+- A damaged JSON file no longer disappears silently: it is set aside as `.corrupto` and the status bar tells you.
+- Variables: `{{name}}` placeholders in a prompt ask for their values in a dialog when copying, and the copy comes out already substituted. Cancelling copies nothing.
+- Preview button showing exactly what would be copied, with variables highlighted.
+- Export the open prompt to a JSON file and import a prompt from a file (new id, format and schema version validated).
+- Version history per prompt: dated copies under `historial/`, at most one per minute and the last 20 kept, restorable from the history button. Restoring first saves the current state too.
+- Search ignores accents: "configuracion" finds "configuración".
 - Unit tests for the critical logic (moving the data folder, settings parsing, update version comparison, search filter and counters), running in CI before every build.
 
 ## 0.2.1 — 2027-01-01
