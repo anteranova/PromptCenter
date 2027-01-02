@@ -53,6 +53,17 @@ the left and the editor on the right.
   usual limits, your skills block, your "do not change anything". They
   are stored once and referenced by several templates: if you edit the
   section, the change shows up in every template that uses it.
+- **Variables**: write `{{client}}` anywhere in a prompt and, when you
+  copy it, PromptCenter asks for each value once and copies the prompt
+  already substituted. A preview button shows exactly what will be
+  copied, with the variables highlighted.
+- **Safety nets**: deleting moves the item to a trash folder with an
+  Undo button in the status bar; every prompt keeps a version history
+  (last 20, restorable); a damaged data file is set aside and reported
+  instead of silently disappearing; opening the app twice brings the
+  existing window to front.
+- **Search** matches names, tags and content, and ignores accents.
+  A single prompt can be exported to a JSON file and imported back.
 
 Shortcuts: `Ctrl+N` creates a new item in the current view,
 `Ctrl+Shift+C` copies the open prompt.
@@ -77,7 +88,7 @@ Grab the latest version from the
 [Releases page](https://github.com/anteranova/PromptCenter/releases/latest):
 
 - **PromptCenter-portable.exe**: the portable `.exe`, no installation.
-- **PromptCenter_0.1.0_x64-setup.exe**: NSIS installer for the current user.
+- **PromptCenter_0.3.0_x64-setup.exe**: NSIS installer for the current user.
 
 The executables are not code-signed yet, so Windows SmartScreen may
 show "Windows protected your PC": click **More info → Run anyway**.

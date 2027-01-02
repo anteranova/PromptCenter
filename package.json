@@ -1,1 +1,1 @@
-{"description":"Organizador de prompts por secciones, plantillas y biblioteca de secciones reutilizables","devDependencies":{"@tauri-apps/cli":"^2"},"name":"promptcenter","private":true,"scripts":{"build":"tauri build","dev":"tauri dev","tauri":"tauri"},"version":"0.2.1"}
+{"description":"Organizador de prompts por secciones, plantillas y biblioteca de secciones reutilizables","devDependencies":{"@tauri-apps/cli":"^2"},"name":"promptcenter","private":true,"scripts":{"build":"tauri build","dev":"tauri dev","tauri":"tauri"},"version":"0.3.0"}

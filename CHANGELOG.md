@@ -2,7 +2,7 @@
 
 All notable changes to PromptCenter are documented here.
 
-## Unreleased
+## 0.3.0 — 2027-01-02
 
 - Deleting a prompt, template or section moves it to a `papelera` trash folder inside your data folder, with an Undo button in the status bar for a few seconds. The trash (and version history) travel along when you move the data folder.
 - Data files now carry a schema `version`; old files without it are read as version 1 and migrated on save.
